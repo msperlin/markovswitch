@@ -91,7 +91,7 @@ dm_ag_test <- function(d, lag = NULL) {
 
 # Expected Shortfall (ES) backtests:
 # 1. McNeil & Frey (2000) exceedance residual t-test: r_t = (y_t - ES_t) / sd_t on y_t < VaR_t
-# 2. Acerbi & Szekely (2014) Z2 statistic: 1 + (1 / (n * alpha)) * sum(y_t * I(y_t < VaR_t) / ES_t)
+# 2. Acerbi & Szekely (2014) Z2 statistic: 1 - (1 / (n * alpha)) * sum(y_t * I(y_t < VaR_t) / ES_t)
 es_backtest <- function(actual, var_vec, es_vec, pred_sd, alpha) {
   ok <- is.finite(actual) & is.finite(var_vec) & is.finite(es_vec) & is.finite(pred_sd)
   y <- actual[ok]
@@ -122,7 +122,7 @@ es_backtest <- function(actual, var_vec, es_vec, pred_sd, alpha) {
     if (n_v == 0L) {
       z2 <- 1
     } else if (all(es[viol] < -1e-12)) {
-      z2 <- 1 + sum(y[viol] / es[viol]) / (n * alpha)
+      z2 <- 1 - sum(y[viol] / es[viol]) / (n * alpha)
     }
   }
 
@@ -224,7 +224,12 @@ ms_backtest <- function(formula, data, switching = NULL, tvtp = NULL,
   mf_all <- stats::model.frame(formula, data = data, na.action = stats::na.pass)
   y_all <- as.numeric(stats::model.response(mf_all))
   X_all <- stats::model.matrix(formula, data = mf_all)
-  Z_all <- if (!is.null(tvtp)) stats::model.matrix(tvtp, data = data) else NULL
+  Z_all <- if (!is.null(tvtp)) {
+    mf_z <- stats::model.frame(tvtp, data = data, na.action = stats::na.pass)
+    stats::model.matrix(tvtp, data = mf_z)
+  } else {
+    NULL
+  }
 
   time_all <- extract_time_index(data = data, nr = nr)
   time_oos <- if (!is.null(time_all)) time_all[oos_idx] else oos_idx
@@ -309,39 +314,45 @@ ms_backtest <- function(formula, data, switching = NULL, tvtp = NULL,
 
       x_next <- X_all[t_now, , drop = FALSE]
       z_next <- if (!is.null(Z_all)) Z_all[t_now, , drop = FALSE] else NULL
+      x_ok <- all(is.finite(x_next))
+      z_ok <- is.null(z_next) || all(is.finite(z_next))
 
-      fc <- ms_forecast(
-        current_fit,
-        newdata = x_next,
-        n_ahead = 1L,
-        tvtp_newdata = z_next,
-        init_prob = p_prev,
-        var_level = var_level
-      )
-      pred_mean[i] <- fc$condMean[1L, 1L]
-      pred_sd[i] <- fc$condStd[1L, 1L]
-      var_vec[i] <- fc$VaR[1L, 1L]
-      es_vec[i] <- fc$ES[1L, 1L]
+      if (x_ok && z_ok) {
+        fc <- ms_forecast(
+          current_fit,
+          newdata = x_next,
+          n_ahead = 1L,
+          tvtp_newdata = z_next,
+          init_prob = p_prev,
+          var_level = var_level
+        )
+        pred_mean[i] <- fc$condMean[1L, 1L]
+        pred_sd[i] <- fc$condStd[1L, 1L]
+        var_vec[i] <- fc$VaR[1L, 1L]
+        es_vec[i] <- fc$ES[1L, 1L]
 
-      # O(1) 1-step forward filter update for log score and next-step p_prev
-      flt_1 <- ms_filter(
-        current_fit,
-        newdata = x_next,
-        dep = actual[i],
-        tvtp_newdata = z_next,
-        init_prob = as.numeric(fc$stateProb[1L, ])
-      )
-      if (is.finite(actual[i])) {
-        log_score[i] <- flt_1$log_ft[1L]
+        # O(1) 1-step forward filter update for log score and next-step p_prev
+        flt_1 <- ms_filter(
+          current_fit,
+          newdata = x_next,
+          dep = actual[i],
+          tvtp_newdata = z_next,
+          init_prob = as.numeric(fc$stateProb[1L, ])
+        )
+        if (is.finite(actual[i])) {
+          log_score[i] <- flt_1$log_ft[1L]
+        }
+        p_prev <- as.numeric(flt_1$filtProb[1L, ])
+      } else if (!is.null(p_prev) && all(is.finite(p_prev))) {
+        p_prev <- as.numeric(current_fit@Coeff$P %*% p_prev)
       }
-      p_prev <- as.numeric(flt_1$filtProb[1L, ])
     }
 
     if (isTRUE(benchmark)) {
       y_tr <- y_all[train_idx]
       X_tr <- X_all[train_idx, , drop = FALSE]
       f1 <- tryCatch(fit_single_regime_mle(y_tr, X_tr, dist = dist), error = function(e) NULL)
-      if (!is.null(f1)) {
+      if (!is.null(f1) && all(is.finite(X_all[t_now, ]))) {
         mu_b <- as.numeric(X_all[t_now, , drop = FALSE] %*% f1$coef)
         sig_b <- f1$sigma
         bdist_b <- base_sym_dist(dist)
@@ -428,8 +439,8 @@ ms_backtest <- function(formula, data, switching = NULL, tvtp = NULL,
     fc_df$bench_log_score <- bench_ls
 
     err_b <- actual[ok] - bench_mean[ok]
-    metrics$bench_rmse <- sqrt(mean(err_b^2))
-    metrics$bench_mae <- mean(abs(err_b))
+    metrics$bench_rmse <- sqrt(mean(err_b^2, na.rm = TRUE))
+    metrics$bench_mae <- mean(abs(err_b), na.rm = TRUE)
     metrics$bench_mean_log_score <- mean(bench_ls[ok], na.rm = TRUE)
 
     # Diebold-Mariano: d_t = e_ms^2 - e_bench^2 (negative favors MS)
