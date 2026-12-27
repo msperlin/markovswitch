@@ -32,7 +32,7 @@ MS_BaseModel <- S7::new_class(
     call = S7::new_property(NULL | S7::class_call, default = NULL)
   ),
   validator = function(self) {
-    if (length(self@k) != 1L || self@k < 2) {
+    if (length(self@k) != 1L || !is.finite(self@k) || self@k < 2 || self@k != floor(self@k)) {
       return("`k` must be a single integer >= 2.")
     }
     if (!is.matrix(self@filtProb) || ncol(self@filtProb) != self@k) {
@@ -142,7 +142,7 @@ MS_Simul <- S7::new_class(
     distrib = S7::class_character
   ),
   validator = function(self) {
-    if (length(self@k) != 1L || self@k < 2) {
+    if (length(self@k) != 1L || !is.finite(self@k) || self@k < 2 || self@k != floor(self@k)) {
       return("`k` must be a single integer >= 2.")
     }
     valid_dists <- c("Normal", "t", "GED", "sNormal", "st", "sGED")
@@ -263,7 +263,7 @@ MS_MV_Model <- S7::new_class(
     diag_cov = S7::new_property(S7::class_logical, default = TRUE)
   ),
   validator = function(self) {
-    if (length(self@nEq) != 1L || self@nEq < 2) {
+    if (length(self@nEq) != 1L || !is.finite(self@nEq) || self@nEq < 2 || self@nEq != floor(self@nEq)) {
       return("`nEq` must be a single integer >= 2.")
     }
     if (length(self@distrib) != 1L || !(self@distrib %in% c("Normal", "t"))) {
@@ -302,10 +302,10 @@ MS_MV_Simul <- S7::new_class(
     nEq = S7::class_numeric
   ),
   validator = function(self) {
-    if (length(self@k) != 1L || self@k < 2) {
+    if (length(self@k) != 1L || !is.finite(self@k) || self@k < 2 || self@k != floor(self@k)) {
       return("`k` must be a single integer >= 2.")
     }
-    if (length(self@nEq) != 1L || self@nEq < 2) {
+    if (length(self@nEq) != 1L || !is.finite(self@nEq) || self@nEq < 2 || self@nEq != floor(self@nEq)) {
       return("`nEq` must be a single integer >= 2.")
     }
     NULL

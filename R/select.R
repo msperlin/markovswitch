@@ -1,7 +1,7 @@
 # Single-regime (k = 1) MLE helper for Normal, Student-t, GED, and skewed variants
 fit_single_regime_mle <- function(y, X, dist = c("Normal", "t", "GED", "sNormal", "st", "sGED")) {
   dist <- match.arg(dist)
-  ok <- is.finite(y)
+  ok <- is.finite(y) & stats::complete.cases(X) & apply(is.finite(X), 1L, all)
   y_ok <- y[ok]
   X_ok <- X[ok, , drop = FALSE]
   n_obs <- length(y_ok)
@@ -142,8 +142,26 @@ ms_select <- function(formula, data, switching = NULL, tvtp = NULL,
     cli::cli_abort("`dist` entries must be among {.val {valid_dists}}.")
   }
 
+  # Align complete cases across predictors and TVTP covariates identically to ms_fit()
+  # so k = 1 and k >= 2 models are always evaluated on the exact same sample
+  rhs_vars <- all.vars(formula[-2L])
+  tvtp_vars <- if (!is.null(tvtp)) all.vars(tvtp) else character(0)
+  pred_vars <- unique(c(rhs_vars, tvtp_vars))
+  keep_rows <- if (length(pred_vars) > 0L) {
+    stats::complete.cases(data[, pred_vars, drop = FALSE])
+  } else {
+    rep(TRUE, nrow(data))
+  }
+  n_dropped <- sum(!keep_rows)
+  if (n_dropped > 0L) {
+    cli::cli_warn(
+      "Dropped {n_dropped} row{?s} with missing predictor or TVTP covariate values."
+    )
+  }
+  data_clean <- data[keep_rows, , drop = FALSE]
+
   # Prepare matrix for k = 1 baseline if requested
-  mf <- stats::model.frame(formula, data = data, na.action = stats::na.pass)
+  mf <- stats::model.frame(formula, data = data_clean, na.action = stats::na.pass)
   y_vec <- as.numeric(stats::model.response(mf))
   X_mat <- stats::model.matrix(formula, data = mf)
 
@@ -176,7 +194,7 @@ ms_select <- function(formula, data, switching = NULL, tvtp = NULL,
       }
     } else {
       fk <- tryCatch(
-        ms_fit(formula = formula, data = data, switching = switching,
+        ms_fit(formula = formula, data = data_clean, switching = switching,
                tvtp = tvtp, k = ki, dist = di, ...),
         error = function(e) NULL
       )

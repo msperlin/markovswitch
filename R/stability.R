@@ -135,6 +135,12 @@ ms_stability <- function(object, tol = 1e-10) {
   names(regime_sr) <- sprintf("Regime %d", seq_len(k))
   regime_stable <- regime_sr < (1 - tol)
 
+  has_tvtp <- isTRUE(object@sizeModel$has_tvtp)
+  if (has_tvtp) {
+    cli::cli_warn(
+      "Model has time-varying transition probabilities (TVTP); Mean-Square Stability (MSS) is evaluated at the sample-average transition matrix {.code P}, which assumes constant transitions."
+    )
+  }
   P_mat <- object@Coeff$P
   mss_sr <- compute_mss_spectral_radius(F_list, P_mat)
   is_mss <- is.finite(mss_sr) && (mss_sr < (1 - tol))
@@ -147,6 +153,7 @@ ms_stability <- function(object, tol = 1e-10) {
       all_regimes_stable = all(regime_stable),
       mss_spectral_radius = mss_sr,
       is_mss = is_mss,
+      has_tvtp = has_tvtp,
       k = k,
       nEq = nEq,
       n_lag = n_lag,
@@ -170,6 +177,9 @@ print.ms_stability <- function(x, ...) {
       cli::cli_bullets(c(
         "*" = "Regime {j}: max|lambda(F_{j})| = {.val {round(x$regime_spectral_radius[j], 4)}} ({status_j})"
       ))
+    }
+    if (isTRUE(x$has_tvtp)) {
+      cli::cli_alert_info("TVTP model: MSS spectral radius is evaluated at the sample-average transition matrix P (assumes constant transitions).")
     }
     if (x$is_mss && !x$all_regimes_stable) {
       cli::cli_alert_info("System is globally mean-square stable despite transiently explosive regime(s).")
