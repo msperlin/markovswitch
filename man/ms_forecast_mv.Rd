@@ -11,7 +11,8 @@ ms_forecast_mv(
   tvtp_newdata = NULL,
   method = c("analytic", "simulate"),
   n_sim = 500L,
-  level = 0.95
+  level = 0.95,
+  init_prob = NULL
 )
 }
 \arguments{
@@ -38,6 +39,9 @@ intervals).}
 (default \code{500L}).}
 
 \item{level}{Confidence level for simulation intervals (default \code{0.95}).}
+
+\item{init_prob}{Optional numeric vector of length \code{k} overriding the
+terminal filtered state probabilities used as the forecast origin.}
 }
 \value{
 A named list with \code{condMean} (\verb{n_ahead x nEq}), \code{condStd}

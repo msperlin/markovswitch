@@ -53,7 +53,8 @@ test_that("Standard S7 modeling generics work on MS_Model", {
   # coef, vcov, fitted, residuals, summary
   expect_true(is.numeric(coef(fit)) && !is.null(names(coef(fit))))
   expect_identical(coef(fit, as_list = TRUE), fit@Coeff)
-  expect_true(is.null(vcov(fit)) || is.matrix(vcov(fit)))
+  expect_true(is.matrix(vcov(fit)))
+  expect_equal(dim(vcov(fit)), rep(length(coef(fit)), 2L))
   expect_length(fitted(fit), 120)
   expect_length(residuals(fit), 120)
   expect_equal(fitted(fit) + residuals(fit), df$y, tolerance = 1e-10)

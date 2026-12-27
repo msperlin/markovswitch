@@ -80,6 +80,11 @@ test_that("ms_irf supports generalized Pesaran-Shin identification and univariat
   fit_perm <- ms_var_fit(Y_perm, n_lag = 1L, k = 2L, diag_cov = FALSE)
   irf_perm <- ms_irf(fit_perm, n_ahead = 4L, type = "regime", identification = "generalized")
   expect_true(all(is.finite(irf_perm$irf)))
+  ref_same <- irf_ps$irf[1:5, c(2L, 1L), c(2L, 1L), c(1L, 2L), drop = FALSE]
+  ref_swap <- irf_ps$irf[1:5, c(2L, 1L), c(2L, 1L), c(2L, 1L), drop = FALSE]
+  err_same <- max(abs(unname(irf_perm$irf) - unname(ref_same)))
+  err_swap <- max(abs(unname(irf_perm$irf) - unname(ref_swap)))
+  expect_lt(min(err_same, err_swap), 1e-2)
 
   # Univariate MS-AR IRF (both regime and generalized GIRF)
   data(gnp_hamilton)

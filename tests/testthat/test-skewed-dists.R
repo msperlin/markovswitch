@@ -85,3 +85,72 @@ test_that("sNormal, st, and sGED simulate, fit, forecast, select, print, summary
   expect_equal(nrow(sel$table), 6L)
   expect_true(all(is.finite(sel$table$logLik)))
 })
+
+test_that("skewed ms_forecast() quantiles, VaR, and ES match Monte Carlo draws", {
+  set.seed(2026)
+  n_mc <- 40000L
+  alpha <- 0.05
+  probs_q <- c(0.05, 0.5, 0.95)
+  P <- matrix(c(0.85, 0.15, 0.25, 0.75), 2L, 2L)
+  init_p <- c(0.6, 0.4)
+  w <- as.numeric(P %*% init_p)
+
+  specs <- list(
+    list(dist = "sNormal", dp = NULL, skew = c(1.7, 0.65)),
+    list(dist = "st",      dp = c(6, 9), skew = c(1.6, 0.7)),
+    list(dist = "sGED",    dp = c(0.6, 0.45), skew = c(1.6, 0.7))
+  )
+
+  for (sp in specs) {
+    mu_r <- c(-0.4, 0.8)
+    sig_r <- c(1.8, 0.9)
+    coeff <- list(
+      sigma = matrix(sig_r, nrow = 1L, ncol = 2L),
+      indep_nS = matrix(numeric(0), nrow = 0L, ncol = 1L),
+      indep_S = matrix(mu_r, nrow = 1L, ncol = 2L),
+      P = P,
+      skew = matrix(sp$skew, nrow = 1L, ncol = 2L)
+    )
+    if (sp$dist == "st") coeff$v <- matrix(sp$dp, nrow = 1L, ncol = 2L)
+    if (sp$dist == "sGED") coeff$K <- matrix(sp$dp, nrow = 1L, ncol = 2L)
+
+    fit_mock <- MS_Model(
+      filtProb = matrix(init_p, nrow = 2L, ncol = 2L, byrow = TRUE),
+      smoothProb = matrix(init_p, nrow = 2L, ncol = 2L, byrow = TRUE),
+      predProb = matrix(init_p, nrow = 2L, ncol = 2L, byrow = TRUE),
+      Coeff = coeff,
+      condMean = matrix(0, nrow = 2L, ncol = 1L),
+      condStd = matrix(1, nrow = 2L, ncol = 1L),
+      Coeff_Std = list(),
+      LL = 0,
+      k = 2L,
+      paramVec = numeric(0),
+      stateDur = 1 / (1 - diag(P)),
+      nParameter = 6L,
+      sizeModel = list(nr = 2L, nIndep = 1L, n_S = 1L, n_nS = 0L, S = 1L),
+      distrib = sp$dist
+    )
+
+    fc <- ms_forecast(fit_mock, newdata = matrix(1, nrow = 1L, ncol = 1L),
+                      n_ahead = 1L, quantiles = probs_q, var_level = alpha)
+
+    s_draw <- ifelse(runif(n_mc) <= w[1L], 1L, 2L)
+    y_mc <- numeric(n_mc)
+    for (r in 1:2) {
+      idx <- which(s_draw == r)
+      dp_r <- if (is.null(sp$dp)) NULL else sp$dp[r]
+      y_mc[idx] <- mu_r[r] + ms_draw_univariate_innov(
+        length(idx), dist = sp$dist, sigma_val = sig_r[r],
+        dparam_val = dp_r, skew_val = sp$skew[r]
+      )
+    }
+
+    q_mc <- unname(stats::quantile(y_mc, probs = probs_q))
+    var_mc <- q_mc[1L]
+    es_mc <- mean(y_mc[y_mc <= var_mc])
+
+    expect_equal(as.numeric(fc$quantiles[1L, ]), q_mc, tolerance = 0.08)
+    expect_equal(as.numeric(fc$VaR[1L]), var_mc, tolerance = 0.08)
+    expect_equal(as.numeric(fc$ES[1L]), es_mc, tolerance = 0.12)
+  }
+})

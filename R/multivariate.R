@@ -627,6 +627,7 @@ ms_fit_mv <- function(dep, indep, S, k = 2L, diag_cov = TRUE,
 #'   `nEq` matrices with `k` columns), and `covMat` (list of `k` symmetric
 #'   positive-definite `nEq x nEq` covariance matrices).
 #' @param k Integer number of regimes (`>= 2`).
+#' @param dist Innovation distribution: `"Normal"` (default) or `"t"`.
 #' @param init_prob Initial state distribution: `"ergodic"` (default), `"uniform"`,
 #'   `"first"`, or numeric probability vector of length `k`.
 #'
@@ -737,6 +738,8 @@ ms_simulate_mv <- function(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergo
 #' @param n_sim Integer number of Monte Carlo paths when `method = "simulate"`
 #'   (default `500L`).
 #' @param level Confidence level for simulation intervals (default `0.95`).
+#' @param init_prob Optional numeric vector of length `k` overriding the
+#'   terminal filtered state probabilities used as the forecast origin.
 #'
 #' @return A named list with `condMean` (`n_ahead x nEq`), `condStd`
 #'   (`n_ahead x nEq`), `condCov` (list of `n_ahead` covariance matrices), and
