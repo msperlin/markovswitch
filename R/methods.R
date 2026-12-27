@@ -243,7 +243,12 @@ ms_reconstruct_spec_uni <- function(object) {
     switching_dist = switching_dist,
     n_z = n_z, z_names = z_names
   )
-  if (spec$n_free == nrow(object@vcov)) {
+  target_n <- if (!is.null(object@vcov) && is.matrix(object@vcov)) {
+    nrow(object@vcov)
+  } else {
+    as.integer(object@nParameter)
+  }
+  if (spec$n_free == target_n) {
     return(spec)
   }
 
@@ -419,10 +424,124 @@ ms_vcov_constrained_mv <- function(object) {
   V
 }
 
+# Internal helper: simulate TVTP state sequence from k x k x nr transition array P_t
+simulate_tvtp_states <- function(nr, P_t, u, init_prob = "ergodic") {
+  k <- dim(P_t)[1L]
+  st_idx <- integer(nr)
+  ip <- resolve_init_prob(init_prob, P_t[, , 1L])
+  idx1 <- which(cumsum(ip) >= u[1L])[1L]
+  st_idx[1L] <- if (is.na(idx1)) k else idx1
+  if (nr > 1L) {
+    for (t in 2:nr) {
+      p_col <- P_t[, st_idx[t - 1L], t]
+      idx_t <- which(cumsum(p_col) >= u[t])[1L]
+      st_idx[t] <- if (is.na(idx_t)) k else idx_t
+    }
+  }
+  States <- matrix(0, nrow = nr, ncol = k)
+  States[cbind(seq_len(nr), st_idx)] <- 1
+  States
+}
+
+# Internal helper: full expanded-state Hamilton filter & Kim smoother for MSM(k)-AR(p)
+msm_expanded_filter <- function(object) {
+  k <- as.integer(object@k)
+  p <- as.integer(object@sizeModel$n_lag)
+  Coeff <- object@Coeff
+  st_tbl <- msm_build_state_table(k, p)
+  M <- st_tbl$M
+  s0_idx <- as.integer(st_tbl$grid[, 1L])
+  s1_idx <- as.integer(st_tbl$grid[, 2L])
+  s_lag_idx <- st_tbl$grid[, 2:(p + 1L), drop = FALSE]
+  from_map <- st_tbl$from_map
+
+  mu_vec <- as.numeric(Coeff$indep_S[1L, ])
+  phi_vec <- as.numeric(Coeff$indep_nS[, 1L])
+  sig_vec <- as.numeric(Coeff$sigma[1L, ])
+  dist <- object@distrib
+  bdist <- base_sym_dist(dist)
+
+  X_lags <- object@indep[, object@sizeModel$S_nS, drop = FALSE]
+  ar_part <- as.numeric(X_lags %*% phi_vec)
+  c_m <- mu_vec[s0_idx]
+  for (l in seq_len(p)) {
+    c_m <- c_m - phi_vec[l] * mu_vec[s_lag_idx[, l]]
+  }
+  cond_mean_exp <- outer(ar_part, c_m, "+")
+  sig_exp <- sig_vec[s0_idx]
+  dp_exp <- if (bdist == "t") {
+    as.numeric(Coeff$v[1L, s0_idx])
+  } else if (bdist == "GED") {
+    as.numeric(Coeff$K[1L, s0_idx])
+  } else {
+    rep(0, M)
+  }
+  sk_exp <- if (is_skew_dist(dist)) as.numeric(Coeff$skew[1L, s0_idx]) else rep(1, M)
+
+  ll_mat <- univariate_log_densities_cpp(
+    dep = as.numeric(object@dep),
+    cond_mean = cond_mean_exp,
+    sigma = sig_exp,
+    dist_param = dp_exp,
+    dist = dist,
+    skew = sk_exp
+  )
+  P_exp <- msm_expand_P(Coeff$P, st_tbl, k)
+  ip_exp <- msm_expand_init_prob(Coeff$P, st_tbl, object@init_prob, p)
+
+  if (exists("hamilton_filter_sparse_cpp", mode = "function")) {
+    hf <- hamilton_filter_sparse_cpp(
+      log_dens = ll_mat,
+      P = Coeff$P,
+      from_map = from_map,
+      s_cur = s0_idx,
+      s_prev = s1_idx,
+      init_prob = ip_exp
+    )
+  } else {
+    hf <- .Call(`_markovswitch_hamilton_filter_c`, ll_mat, P_exp, ip_exp)
+  }
+  fp_exp <- if (!is.null(hf$filt_prob)) hf$filt_prob else hf$filtProb
+  pp_exp <- if (!is.null(hf$pred_prob)) hf$pred_prob else hf$predProb
+  smooth_exp <- kim_smoother_cpp(fp_exp, pp_exp, P_exp)
+  var_k <- regime_innovation_var(Coeff, dist)
+
+  list(
+    st_tbl = st_tbl,
+    s0_idx = s0_idx,
+    cond_mean_exp = cond_mean_exp,
+    sig_exp = sig_exp,
+    dp_exp = dp_exp,
+    sk_exp = sk_exp,
+    log_lik = ll_mat,
+    P_exp = P_exp,
+    ip_exp = ip_exp,
+    filt_prob = fp_exp,
+    pred_prob = pp_exp,
+    smooth_prob = smooth_exp,
+    var_exp = var_k[s0_idx]
+  )
+}
+
 # Internal helper to compute state means for a fitted MS_Model
 ms_state_means <- function(object) {
   if (is.null(object@indep)) {
     return(NULL)
+  }
+  if (identical(object@sizeModel$ar_type, "MSM")) {
+    ef <- msm_expanded_filter(object)
+    nr <- nrow(object@indep)
+    k <- as.integer(object@k)
+    M <- matrix(0, nrow = nr, ncol = k)
+    for (j in seq_len(k)) {
+      cols <- which(ef$s0_idx == j)
+      w_sub <- ef$pred_prob[, cols, drop = FALSE]
+      w_sum <- rowSums(w_sub)
+      num <- rowSums(w_sub * ef$cond_mean_exp[, cols, drop = FALSE])
+      fallback <- rowMeans(ef$cond_mean_exp[, cols, drop = FALSE])
+      M[, j] <- ifelse(w_sum > 1e-15, num / w_sum, fallback)
+    }
+    return(M)
   }
   S_S <- object@sizeModel$S_S
   S_nS <- object@sizeModel$S_nS
@@ -728,7 +847,7 @@ S7::method(summary, MS_Model) <- function(object, ...) {
     AIC = stats::AIC(ll),
     BIC = stats::BIC(ll),
     k = object@k,
-    nobs = object@sizeModel$nr,
+    nobs = stats::nobs(object),
     nParameter = object@nParameter,
     distrib = object@distrib,
     convergence = object@convergence,
@@ -1029,10 +1148,15 @@ S7::method(fitted, MS_Model) <- function(object, type = c("filtered", "predicted
   if (type == "filtered") {
     return(as.numeric(object@condMean))
   }
-  M <- ms_state_means(object)
-  if (is.null(M)) {
+  if (is.null(object@indep)) {
     cli::cli_abort("Explanatory matrix {.field indep} is not stored on this {.cls MS_Model} object.")
   }
+  if (identical(object@sizeModel$ar_type, "MSM")) {
+    ef <- msm_expanded_filter(object)
+    W <- if (type == "smoothed") ef$smooth_prob else ef$pred_prob
+    return(as.numeric(rowSums(W * ef$cond_mean_exp)))
+  }
+  M <- ms_state_means(object)
   W <- if (type == "smoothed") {
     object@smoothProb
   } else {
@@ -1053,10 +1177,19 @@ S7::method(residuals, MS_Model) <- function(object, type = c("response", "predic
   if (type == "response") {
     return(y - as.numeric(object@condMean))
   }
-  M <- ms_state_means(object)
-  if (is.null(M) || is.null(object@predProb)) {
+  if (is.null(object@indep) || is.null(object@predProb)) {
     cli::cli_abort("Predicted probabilities and regressors are required for {.arg type} = {.val {type}}.")
   }
+  if (identical(object@sizeModel$ar_type, "MSM")) {
+    ef <- msm_expanded_filter(object)
+    pred_mom <- mixture_moments(ef$pred_prob, ef$cond_mean_exp, ef$var_exp)
+    pred_resid <- y - as.numeric(pred_mom$mean)
+    if (type == "predicted") {
+      return(pred_resid)
+    }
+    return(pred_resid / pmax(as.numeric(pred_mom$std), 1e-12))
+  }
+  M <- ms_state_means(object)
   var_vec <- regime_innovation_var(object@Coeff, object@distrib)
   pred_mom <- mixture_moments(object@predProb, M, var_vec)
   pred_resid <- y - as.numeric(pred_mom$mean)
@@ -1394,7 +1527,7 @@ S7::method(.ext_glance, MS_Model) <- function(x, ...) {
     logLik = as.numeric(ll),
     AIC = stats::AIC(ll),
     BIC = stats::BIC(ll),
-    nobs = x@sizeModel$nr,
+    nobs = stats::nobs(x),
     npar = x@nParameter,
     k = x@k,
     distrib = x@distrib,
@@ -1442,7 +1575,7 @@ S7::method(.ext_glance, MS_MV_Model) <- function(x, ...) {
     logLik = as.numeric(ll),
     AIC = stats::AIC(ll),
     BIC = stats::BIC(ll),
-    nobs = x@sizeModel$nr,
+    nobs = stats::nobs(x),
     nEq = x@nEq,
     npar = x@nParameter,
     k = x@k,
@@ -1577,7 +1710,7 @@ S7::method(summary, MS_MV_Model) <- function(object, ...) {
     AIC = stats::AIC(ll),
     BIC = stats::BIC(ll),
     k = object@k,
-    nobs = object@sizeModel$nr,
+    nobs = stats::nobs(object),
     nParameter = object@nParameter,
     distrib = object@distrib,
     convergence = object@convergence,
@@ -2289,28 +2422,63 @@ S7::method(simulate, MS_Model) <- function(object, nsim = 1, seed = NULL, ...) {
   P_mat <- Coeff$P
 
   out <- vector("list", nsim)
+  is_ar <- isTRUE(object@sizeModel$is_var) && !is.null(object@sizeModel$n_lag)
+  is_msm <- is_ar && identical(object@sizeModel$ar_type, "MSM")
+  n_lag <- if (is_ar) as.integer(object@sizeModel$n_lag) else 0L
+
   for (s in seq_len(nsim)) {
+    if (is_msm) {
+      u_ext <- stats::runif(n_lag + nr)
+      States_ext <- simulate_states_cpp(n_lag + nr, P_mat, u_ext, init_prob = object@init_prob)
+      st_all <- max.col(States_ext, ties.method = "first")
+      s_hist <- st_all[seq_len(n_lag)]
+      mu_vec <- as.numeric(Coeff$indep_S[1L, ])
+      phi_vec <- as.numeric(Coeff$indep_nS[, 1L])
+      y_bar <- mean(object@dep, na.rm = TRUE)
+      if (!is.finite(y_bar)) y_bar <- 0
+      y_hist <- as.numeric(object@dep[seq_len(min(n_lag, nr)), 1L])
+      if (length(y_hist) < n_lag) {
+        y_hist <- c(rep(y_bar, n_lag - length(y_hist)), y_hist)
+      }
+      y_hist[!is.finite(y_hist)] <- y_bar
+
+      y_sim <- numeric(nr)
+      for (t in seq_len(nr)) {
+        st <- st_all[n_lag + t]
+        mu_t <- mu_vec[st] + sum(phi_vec * (rev(y_hist) - mu_vec[rev(s_hist)]))
+        dp_val <- if (dist %in% c("t", "st")) Coeff$v[1L, st] else if (dist %in% c("GED", "sGED")) Coeff$K[1L, st] else NULL
+        sk_val <- if (!is.null(Coeff$skew)) Coeff$skew[1L, st] else 1
+        y_t <- mu_t + ms_draw_univariate_innov(1L, dist, Coeff$sigma[1L, st], dp_val, sk_val)
+        y_sim[t] <- y_t
+        if (n_lag > 1L) {
+          y_hist <- c(y_hist[-1L], y_t)
+          s_hist <- c(s_hist[-1L], st)
+        } else {
+          y_hist <- y_t
+          s_hist <- st
+        }
+      }
+      out[[s]] <- y_sim
+      next
+    }
+
     u <- stats::runif(nr)
     if (isTRUE(object@sizeModel$has_tvtp) && !is.null(Coeff$P_t)) {
-      st_idx <- integer(nr)
-      ip <- resolve_init_prob(object@init_prob, Coeff$P_t[, , 1L])
-      st_idx[1L] <- which(cumsum(ip) >= u[1L])[1L]
-      for (t in 2:nr) {
-        p_col <- Coeff$P_t[, st_idx[t - 1L], t]
-        st_idx[t] <- which(cumsum(p_col) >= u[t])[1L]
-      }
-      States <- matrix(0, nrow = nr, ncol = k)
-      States[cbind(seq_len(nr), st_idx)] <- 1
+      States <- simulate_tvtp_states(nr, Coeff$P_t, u, init_prob = object@init_prob)
     } else {
       States <- simulate_states_cpp(nr, P_mat, u, init_prob = object@init_prob)
     }
 
     y_sim <- numeric(nr)
-    if (isTRUE(object@sizeModel$is_var) && !is.null(object@sizeModel$n_lag)) {
-      n_lag <- as.integer(object@sizeModel$n_lag)
+    if (is_ar) {
       has_int <- isTRUE(object@sizeModel$intercept)
+      y_bar <- mean(object@dep, na.rm = TRUE)
+      if (!is.finite(y_bar)) y_bar <- 0
       y_hist <- as.numeric(object@dep[seq_len(min(n_lag, nr)), 1L])
-      if (length(y_hist) < n_lag) y_hist <- rep(mean(object@dep, na.rm = TRUE), n_lag)
+      if (length(y_hist) < n_lag) {
+        y_hist <- c(rep(y_bar, n_lag - length(y_hist)), y_hist)
+      }
+      y_hist[!is.finite(y_hist)] <- y_bar
       for (t in seq_len(nr)) {
         st <- which.max(States[t, ])
         x_t <- if (has_int) c(1, rev(y_hist)) else rev(y_hist)
@@ -2361,9 +2529,24 @@ S7::method(simulate, MS_MV_Model) <- function(object, nsim = 1, seed = NULL, ...
   Coeff <- object@Coeff
   out <- vector("list", nsim)
 
+  is_var <- isTRUE(object@sizeModel$is_var) && !is.null(object@sizeModel$n_lag)
+  var_mats <- NULL
+  n_lag <- 0L
+  if (is_var) {
+    n_lag <- as.integer(object@sizeModel$n_lag)
+    has_int <- isTRUE(object@sizeModel$intercept)
+    var_mats <- extract_var_mats(Coeff, object@sizeModel$S, nEq, k, n_lag, has_int)
+    col_means <- colMeans(object@dep, na.rm = TRUE)
+    col_means[!is.finite(col_means)] <- 0
+  }
+
   for (s in seq_len(nsim)) {
     u <- stats::runif(nr)
-    States <- simulate_states_cpp(nr, Coeff$P, u, init_prob = object@init_prob)
+    if (isTRUE(object@sizeModel$has_tvtp) && !is.null(Coeff$P_t)) {
+      States <- simulate_tvtp_states(nr, Coeff$P_t, u, init_prob = object@init_prob)
+    } else {
+      States <- simulate_states_cpp(nr, Coeff$P, u, init_prob = object@init_prob)
+    }
     err_list <- vector("list", k)
     for (j in seq_len(k)) {
       R_chol <- chol(Coeff$covMat[[j]])
@@ -2378,18 +2561,45 @@ S7::method(simulate, MS_MV_Model) <- function(object, nsim = 1, seed = NULL, ...
 
     dep_sim <- matrix(0, nrow = nr, ncol = nEq)
     colnames(dep_sim) <- object@sizeModel$eq_names
-    for (eq in seq_len(nEq)) {
-      S_eq <- object@sizeModel$S[[eq]]
-      s_idx <- which(S_eq == 1)
-      ns_idx <- which(S_eq == 0)
-      X_eq <- object@indep[[eq]]
-      nS_part <- if (length(ns_idx) > 0L) as.numeric(X_eq[, ns_idx, drop = FALSE] %*% Coeff$indep_nS[[eq]]) else rep(0, nr)
-      mu_eq <- nS_part
-      for (j in seq_len(k)) {
-        s_part <- if (length(s_idx) > 0L) as.numeric(X_eq[, s_idx, drop = FALSE] %*% Coeff$indep_S[[eq]][, j]) else rep(0, nr)
-        mu_eq <- mu_eq + States[, j] * (s_part + err_list[[j]][, eq])
+    if (is_var) {
+      y_hist <- matrix(0, nrow = n_lag, ncol = nEq)
+      n_init <- min(n_lag, nr)
+      if (n_init < n_lag) {
+        for (r in seq_len(n_lag - n_init)) y_hist[r, ] <- col_means
       }
-      dep_sim[, eq] <- mu_eq
+      y_hist[(n_lag - n_init + 1L):n_lag, ] <- object@dep[seq_len(n_init), , drop = FALSE]
+      for (eq in seq_len(nEq)) {
+        bad <- !is.finite(y_hist[, eq])
+        if (any(bad)) y_hist[bad, eq] <- col_means[eq]
+      }
+      for (t in seq_len(nr)) {
+        st <- which.max(States[t, ])
+        y_t <- var_mats$c[[st]] + as.numeric(err_list[[st]][t, ])
+        for (l in seq_len(n_lag)) {
+          y_t <- y_t + as.numeric(var_mats$A[[st]][[l]] %*% y_hist[n_lag - l + 1L, ])
+        }
+        dep_sim[t, ] <- y_t
+        if (n_lag > 1L) {
+          y_hist[seq_len(n_lag - 1L), ] <- y_hist[2:n_lag, , drop = FALSE]
+          y_hist[n_lag, ] <- y_t
+        } else {
+          y_hist[1L, ] <- y_t
+        }
+      }
+    } else {
+      for (eq in seq_len(nEq)) {
+        S_eq <- object@sizeModel$S[[eq]]
+        s_idx <- which(S_eq == 1)
+        ns_idx <- which(S_eq == 0)
+        X_eq <- object@indep[[eq]]
+        nS_part <- if (length(ns_idx) > 0L) as.numeric(X_eq[, ns_idx, drop = FALSE] %*% Coeff$indep_nS[[eq]]) else rep(0, nr)
+        mu_eq <- nS_part
+        for (j in seq_len(k)) {
+          s_part <- if (length(s_idx) > 0L) as.numeric(X_eq[, s_idx, drop = FALSE] %*% Coeff$indep_S[[eq]][, j]) else rep(0, nr)
+          mu_eq <- mu_eq + States[, j] * (s_part + err_list[[j]][, eq])
+        }
+        dep_sim[, eq] <- mu_eq
+      }
     }
     out[[s]] <- dep_sim
   }
@@ -2408,6 +2618,15 @@ ms_anova_impl <- function(object, ...) {
   }, logical(1))
   if (!all(is_valid)) {
     cli::cli_abort("All arguments to {.fn anova} must be {.cls MS_Model} or {.cls MS_MV_Model} objects.")
+  }
+  is_uni <- vapply(models, function(m) S7::S7_inherits(m, MS_Model), logical(1))
+  is_mv <- vapply(models, function(m) S7::S7_inherits(m, MS_MV_Model), logical(1))
+  if (!(all(is_uni) || all(is_mv))) {
+    cli::cli_abort("All models passed to {.fn anova} must be of the same class (all {.cls MS_Model} or all {.cls MS_MV_Model}).")
+  }
+  nobs_vec <- vapply(models, function(m) as.integer(stats::nobs(m)), integer(1))
+  if (length(unique(nobs_vec)) > 1L) {
+    cli::cli_abort("Models passed to {.fn anova} were not all fitted to the same number of observations ({.val {nobs_vec}}).")
   }
 
   n_mod <- length(models)
