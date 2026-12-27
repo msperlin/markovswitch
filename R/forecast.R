@@ -94,7 +94,32 @@ msm_last_expanded_prob <- function(object, init_prob_override = NULL) {
   Coeff <- object@Coeff
   st_tbl <- msm_build_state_table(k, p)
   if (!is.null(init_prob_override)) {
-    ip_exp <- msm_expand_init_prob(Coeff$P, st_tbl, init_prob_override, p)
+    ip_base <- resolve_init_prob(init_prob_override, Coeff$P)
+    pi_erg <- resolve_init_prob("ergodic", Coeff$P)
+    P_back <- matrix(0, nrow = k, ncol = k)
+    for (a in seq_len(k)) {
+      num <- Coeff$P[a, ] * pi_erg
+      denom <- sum(num)
+      if (is.finite(denom) && denom > 1e-15) {
+        P_back[, a] <- num / denom
+      } else {
+        row_sum <- sum(Coeff$P[a, ])
+        P_back[, a] <- if (is.finite(row_sum) && row_sum > 1e-15) Coeff$P[a, ] / row_sum else rep(1 / k, k)
+      }
+    }
+    M <- st_tbl$M
+    grid <- st_tbl$grid
+    ip_exp <- numeric(M)
+    for (m in seq_len(M)) {
+      s <- grid[m, ]
+      prob <- ip_base[s[1L]]
+      for (l in seq_len(p)) {
+        prob <- prob * P_back[s[l + 1L], s[l]]
+      }
+      ip_exp[m] <- prob
+    }
+    tot <- sum(ip_exp)
+    ip_exp <- if (!is.finite(tot) || tot <= 0) rep(1 / M, M) else ip_exp / tot
     return(list(prob_exp = ip_exp, st_tbl = st_tbl))
   }
   s0_idx <- st_tbl$grid[, 1L]
@@ -205,7 +230,8 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
       n_ahead = n_ahead,
       method = method,
       n_sim = n_sim,
-      level = level
+      level = level,
+      init_prob = init_prob
     )
     if ("tvtp_newdata" %in% names(formals(ms_forecast_mv))) {
       mv_args$tvtp_newdata <- tvtp_newdata
@@ -233,7 +259,77 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
   cur_prob_init <- if (is.null(init_prob)) {
     as.numeric(object@filtProb[object@sizeModel$nr, ])
   } else {
-    as.numeric(init_prob) / sum(as.numeric(init_prob))
+    ip <- as.numeric(init_prob)
+    if (length(ip) != k || any(!is.finite(ip)) || any(ip < 0) || sum(ip) <= 0) {
+      cli::cli_abort("`init_prob` must be a non-negative numeric vector of length {k} with positive sum.")
+    }
+    ip / sum(ip)
+  }
+
+  if (!is.null(quantiles)) {
+    if (!is.numeric(quantiles) || any(!is.finite(quantiles)) || any(quantiles <= 0 | quantiles >= 1)) {
+      cli::cli_abort("`quantiles` must be numeric probabilities strictly between 0 and 1.")
+    }
+  }
+  if (!is.null(var_level)) {
+    if (!is.numeric(var_level) || length(var_level) != 1L || !is.finite(var_level) || var_level <= 0 || var_level >= 0.5) {
+      cli::cli_abort("`var_level` must be a single probability in `(0, 0.5)`.")
+    }
+  }
+
+  resolve_uni_tvtp <- function(horizon, newdata_df = NULL) {
+    if (!isTRUE(object@sizeModel$has_tvtp)) {
+      return(NULL)
+    }
+    n_z <- object@sizeModel$n_z
+    if (!is.null(tvtp_newdata)) {
+      if (is.data.frame(tvtp_newdata) && !is.null(object@tvtp_formula)) {
+        Z_fc <- stats::model.matrix(object@tvtp_formula, data = tvtp_newdata)
+      } else {
+        Z_fc <- as.matrix(tvtp_newdata)
+      }
+    } else if (!is.null(newdata_df) && is.data.frame(newdata_df) && !is.null(object@tvtp_formula)) {
+      Z_fc <- stats::model.matrix(object@tvtp_formula, data = newdata_df)
+    } else {
+      Z_fc <- object@tvtp_indep[nrow(object@tvtp_indep), , drop = FALSE]
+    }
+    if (ncol(Z_fc) != n_z) {
+      cli::cli_abort("`tvtp_newdata` must have {n_z} columns to match the TVTP model.")
+    }
+    if (nrow(Z_fc) == 1L && horizon > 1L) {
+      Z_fc <- Z_fc[rep(1L, horizon), , drop = FALSE]
+    }
+    if (nrow(Z_fc) != horizon) {
+      cli::cli_abort("`nrow(tvtp_newdata)` ({nrow(Z_fc)}) must be 1 or equal to `n_ahead` ({horizon}).")
+    }
+    gamma_vec <- unlist(lapply(Coeff$tvtp, as.numeric), use.names = FALSE)
+    tvtp_build_P_array(gamma_vec, Z_fc, k)
+  }
+
+  attach_sim_risk <- function(out, draws) {
+    n_h <- nrow(draws)
+    if (!is.null(quantiles)) {
+      q_mat <- matrix(0, nrow = n_h, ncol = length(quantiles))
+      for (h in seq_len(n_h)) {
+        q_mat[h, ] <- as.numeric(stats::quantile(draws[h, ], probs = quantiles, names = FALSE))
+      }
+      colnames(q_mat) <- sprintf("q%.3g", quantiles)
+      out$quantiles <- q_mat
+    }
+    if (!is.null(var_level)) {
+      var_out <- matrix(0, nrow = n_h, ncol = 1L)
+      es_out <- matrix(0, nrow = n_h, ncol = 1L)
+      for (h in seq_len(n_h)) {
+        d_h <- draws[h, ]
+        v_h <- as.numeric(stats::quantile(d_h, probs = var_level, names = FALSE))
+        var_out[h, 1L] <- v_h
+        tail_d <- d_h[d_h <= v_h]
+        es_out[h, 1L] <- if (length(tail_d) > 0L) mean(tail_d) else v_h
+      }
+      out$VaR <- var_out
+      out$ES <- es_out
+    }
+    out
   }
 
   # Auto-generate newdata for intercept-only non-VAR models when newdata is NULL
@@ -284,6 +380,9 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
 
     # ---- Exact MSM(k)-AR(p) dynamic forecasting ----
     if (is_msm) {
+      if (!is.null(tvtp_newdata)) {
+        cli::cli_warn("`tvtp_newdata` is ignored for MSM-AR models.")
+      }
       mu_vec <- as.numeric(Coeff$indep_S[1L, ])
       phi_vec <- as.numeric(Coeff$indep_nS[, 1L])
       F_mat <- build_ar_companion(phi_vec)
@@ -336,6 +435,7 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
           lower = matrix(apply(draws, 1L, stats::quantile, probs = alpha), nrow = n_ahead, ncol = 1L),
           upper = matrix(apply(draws, 1L, stats::quantile, probs = 1 - alpha), nrow = n_ahead, ncol = 1L)
         )
+        out <- attach_sim_risk(out, draws)
         class(out) <- "ms_forecast"
         return(out)
       }
@@ -388,6 +488,9 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
         M_cur <- M_next
       }
 
+      if (!is.null(quantiles) || !is.null(var_level)) {
+        cli::cli_warn("`quantiles` and `var_level` for dynamic MSM-AR forecasts require `method = 'simulate'` and are ignored under `method = 'analytic'`.")
+      }
       out <- list(
         condMean = cond_mean_out,
         condStd = cond_std_out,
@@ -398,6 +501,7 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
     }
 
     # ---- MSI/MSA MS(k)-AR(p) dynamic forecasting ----
+    P_arr_fc <- resolve_uni_tvtp(n_ahead)
     # Extract regime-specific intercept alpha_j and AR coefficients phi_j (length n_lag)
     alpha_vec <- numeric(k)
     phi_mat <- matrix(0, nrow = n_lag, ncol = k)
@@ -424,7 +528,8 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
       hist_mat <- matrix(rep(y_lags_T, each = n_sim), nrow = n_sim, ncol = n_lag)
 
       for (h in seq_len(n_ahead)) {
-        cur_state <- step_states_vec(cur_state, Coeff$P)
+        P_h <- if (!is.null(P_arr_fc)) P_arr_fc[, , h] else Coeff$P
+        cur_state <- step_states_vec(cur_state, P_h)
         state_counts[h, ] <- tabulate(cur_state, nbins = k)
         y_h <- numeric(n_sim)
         for (st in seq_len(k)) {
@@ -450,6 +555,7 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
         lower = matrix(apply(draws, 1L, stats::quantile, probs = alpha), nrow = n_ahead, ncol = 1L),
         upper = matrix(apply(draws, 1L, stats::quantile, probs = 1 - alpha), nrow = n_ahead, ncol = 1L)
       )
+      out <- attach_sim_risk(out, draws)
       class(out) <- "ms_forecast"
       return(out)
     }
@@ -473,7 +579,8 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
     state_prob_out <- matrix(0, nrow = n_ahead, ncol = k)
 
     for (h in seq_len(n_ahead)) {
-      next_prob <- as.numeric(Coeff$P %*% cur_prob)
+      P_h <- if (!is.null(P_arr_fc)) P_arr_fc[, , h] else Coeff$P
+      next_prob <- as.numeric(P_h %*% cur_prob)
       state_prob_out[h, ] <- next_prob
       m_next <- vector("list", k)
       M_next <- vector("list", k)
@@ -484,7 +591,7 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
         m_bar <- numeric(n_lag)
         M_bar <- matrix(0, nrow = n_lag, ncol = n_lag)
         for (i in seq_len(k)) {
-          p_ji <- Coeff$P[j, i]
+          p_ji <- P_h[j, i]
           m_bar <- m_bar + p_ji * m_cur[[i]]
           M_bar <- M_bar + p_ji * M_cur[[i]]
         }
@@ -514,6 +621,35 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
       condStd = cond_std_out,
       stateProb = state_prob_out
     )
+    if (!is.null(quantiles) || !is.null(var_level)) {
+      if (n_ahead == 1L) {
+        state_means_1 <- alpha_vec + as.numeric(crossprod(phi_mat, y_lags_T))
+        w_1 <- state_prob_out[1L, ]
+        sigma_vec_d <- as.numeric(Coeff$sigma)
+        dp_d <- if (bdist_d == "t") as.numeric(Coeff$v) else if (bdist_d == "GED") as.numeric(Coeff$K) else NULL
+        sk_d <- if (!is.null(Coeff$skew)) as.numeric(Coeff$skew) else NULL
+        if (!is.null(quantiles)) {
+          q_mat <- matrix(0, nrow = 1L, ncol = length(quantiles))
+          for (qi in seq_along(quantiles)) {
+            q_mat[1L, qi] <- mixture_quantile(
+              quantiles[qi], w_1, state_means_1, sigma_vec_d, dist, dp_d, sk_d
+            )
+          }
+          colnames(q_mat) <- sprintf("q%.3g", quantiles)
+          out$quantiles <- q_mat
+        }
+        if (!is.null(var_level)) {
+          v_1 <- mixture_quantile(var_level, w_1, state_means_1, sigma_vec_d, dist, dp_d, sk_d)
+          out$VaR <- matrix(v_1, nrow = 1L, ncol = 1L)
+          out$ES <- matrix(
+            mixture_es(var_level, v_1, w_1, state_means_1, sigma_vec_d, dist, dp_d, sk_d),
+            nrow = 1L, ncol = 1L
+          )
+        }
+      } else {
+        cli::cli_warn("`quantiles` and `var_level` for multi-step dynamic MS-AR forecasts require `method = 'simulate'` and are ignored under `method = 'analytic'`.")
+      }
+    }
     class(out) <- "ms_forecast"
     return(out)
   }
@@ -549,33 +685,7 @@ ms_forecast <- function(object, newdata = NULL, n_ahead = 1L,
   }
 
   # Resolve TVTP transition matrices if applicable
-  P_arr_fc <- NULL
-  if (isTRUE(object@sizeModel$has_tvtp)) {
-    n_z <- object@sizeModel$n_z
-    if (!is.null(tvtp_newdata)) {
-      if (is.data.frame(tvtp_newdata) && !is.null(object@tvtp_formula)) {
-        Z_fc <- stats::model.matrix(object@tvtp_formula, data = tvtp_newdata)
-      } else {
-        Z_fc <- as.matrix(tvtp_newdata)
-      }
-    } else if (is.data.frame(newdata) && !is.null(object@tvtp_formula)) {
-      Z_fc <- stats::model.matrix(object@tvtp_formula, data = newdata)
-    } else {
-      # Hold last observed TVTP covariate row constant
-      Z_fc <- object@tvtp_indep[nrow(object@tvtp_indep), , drop = FALSE]
-    }
-    if (ncol(Z_fc) != n_z) {
-      cli::cli_abort("`tvtp_newdata` must have {n_z} columns to match the TVTP model.")
-    }
-    if (nrow(Z_fc) == 1L && n_ahead > 1L) {
-      Z_fc <- Z_fc[rep(1L, n_ahead), , drop = FALSE]
-    }
-    if (nrow(Z_fc) != n_ahead) {
-      cli::cli_abort("`nrow(tvtp_newdata)` ({nrow(Z_fc)}) must be 1 or equal to `n_ahead` ({n_ahead}).")
-    }
-    gamma_vec <- unlist(lapply(Coeff$tvtp, as.numeric), use.names = FALSE)
-    P_arr_fc <- tvtp_build_P_array(gamma_vec, Z_fc, k)
-  }
+  P_arr_fc <- resolve_uni_tvtp(n_ahead, newdata_df = newdata)
 
   X_S <- X_new[, S_S, drop = FALSE]
   X_nS <- X_new[, S_nS, drop = FALSE]
@@ -725,13 +835,14 @@ ms_score <- function(object, newdata, dep = NULL, tvtp_newdata = NULL,
   }
   skew_vec <- if (!is.null(object@Coeff$skew)) as.numeric(object@Coeff$skew) else NULL
 
-  crps_t <- numeric(n_obs)
+  crps_t <- rep(NA_real_, length(y))
+  ok_idx <- which(ok)
   W_ok <- flt$predProb[ok, , drop = FALSE]
   M_ok <- flt$stateMean[ok, , drop = FALSE]
 
   if (dist == "Normal") {
     for (i in seq_len(n_obs)) {
-      crps_t[i] <- crps_normal_mixture(y_ok[i], W_ok[i, ], M_ok[i, ], sigma_vec)
+      crps_t[ok_idx[i]] <- crps_normal_mixture(y_ok[i], W_ok[i, ], M_ok[i, ], sigma_vec)
     }
   } else {
     # Quantile-based pinball loss approximation to CRPS (exact in the limit)
@@ -742,7 +853,7 @@ ms_score <- function(object, newdata, dep = NULL, tvtp_newdata = NULL,
                    sigma_vec = sigma_vec, dist = dist,
                    dist_param = dist_param, skew_vec = skew_vec)
       err <- y_ok[i] - qs
-      crps_t[i] <- 2 * mean(err * (tau - (err < 0)))
+      crps_t[ok_idx[i]] <- 2 * mean(err * (tau - (err < 0)))
     }
   }
 
@@ -750,7 +861,7 @@ ms_score <- function(object, newdata, dep = NULL, tvtp_newdata = NULL,
     list(
       n_obs = n_obs,
       log_score = log_score,
-      crps = mean(crps_t),
+      crps = mean(crps_t, na.rm = TRUE),
       rmse = rmse,
       mae = mae,
       log_ft = flt$log_ft,

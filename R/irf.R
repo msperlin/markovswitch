@@ -39,6 +39,25 @@ extract_var_mats <- function(Coeff, S_list, nEq, k, n_lag, has_intercept) {
   list(A = A_list, c = c_list)
 }
 
+# Compute per-regime innovation covariance matrices for IRF / FEVD (1-s.d. shocks)
+irf_innov_cov_list <- function(Coeff, dist, k, is_mv) {
+  if (is_mv) {
+    is_mvt <- identical(dist, "t")
+    v_vec <- if (is_mvt && !is.null(Coeff$v)) as.numeric(Coeff$v) else NULL
+    lapply(seq_len(k), function(j) {
+      scale_j <- if (is_mvt && !is.null(v_vec) && is.finite(v_vec[j]) && v_vec[j] > 2) {
+        v_vec[j] / (v_vec[j] - 2)
+      } else {
+        1
+      }
+      Coeff$covMat[[j]] * scale_j
+    })
+  } else {
+    var_vec <- regime_innovation_var(Coeff, dist)
+    lapply(seq_len(k), function(j) matrix(var_vec[j], 1L, 1L))
+  }
+}
+
 # Compute impact matrix B0 for Cholesky or Pesaran-Shin (1998) generalized identification
 compute_impact_matrix <- function(Sigma_j, ortho = TRUE,
                                   identification = c("cholesky", "generalized")) {
@@ -239,13 +258,12 @@ ms_irf <- function(object, n_ahead = 12L, ortho = TRUE,
     nEq <- as.integer(object@nEq)
     eq_names <- if (!is.null(object@sizeModel$eq_names)) object@sizeModel$eq_names else sprintf("Eq%d", seq_len(nEq))
     S_list <- object@sizeModel$S
-    cov_list <- object@Coeff$covMat
   } else {
     nEq <- 1L
     eq_names <- "y"
     S_list <- list(object@sizeModel$S)
-    cov_list <- lapply(seq_len(k), function(j) matrix(object@Coeff$sigma[1L, j]^2, 1L, 1L))
   }
+  cov_list <- irf_innov_cov_list(object@Coeff, object@distrib, k, is_mv)
 
   mats <- extract_var_mats(object@Coeff, S_list, nEq, k, n_lag, has_int)
   eval_irf <- function(A_l, c_l, cov_l, P_m) {
@@ -287,50 +305,52 @@ ms_irf <- function(object, n_ahead = 12L, ortho = TRUE,
         th_hat <- object@paramVec
         n_z <- if (!is.null(object@sizeModel$n_z)) as.integer(object@sizeModel$n_z) else 0L
       } else {
-        spec <- build_param_spec(
-          k = k, n_S = object@sizeModel$n_S, n_nS = object@sizeModel$n_nS,
-          dist = object@distrib,
-          switching_sigma = isTRUE(object@sizeModel$switching_sigma),
-          switching_dist = isTRUE(object@sizeModel$switching_dist),
-          n_z = if (!is.null(object@sizeModel$n_z)) as.integer(object@sizeModel$n_z) else 0L
-        )
-        th_hat <- pack_free_unconstrained(object@paramVec, spec)
-      }
-
-      p_dim <- length(th_hat)
-      draws <- array(NA_real_, dim = c(n_ahead + 1L, nEq, nEq, k, n_boot))
-      n_ok <- 0L
-      for (b in seq_len(n_boot)) {
-        th_b <- th_hat + as.numeric(L_v %*% stats::rnorm(p_dim))
-        res_b <- tryCatch({
-          if (is_mv) {
-            cb <- mv_unpack_unconstrained(th_b, k, nEq, object@sizeModel$n_S, object@sizeModel$n_nS,
-                                          object@diag_cov, dist = object@distrib, n_z = n_z)
-            P_b <- if (n_z > 0L) object@Coeff$P else cb$P
-            mb <- extract_var_mats(cb, S_list, nEq, k, n_lag, has_int)
-            eval_irf(mb$A, mb$c, cb$covMat, P_b)
-          } else {
-            rp <- unpack_free_unconstrained(th_b, spec)
-            cb <- unpack_raw_params(rp, k, spec$n_S, spec$n_nS, spec$dist, n_z = spec$n_z)
-            P_b <- if (spec$n_z > 0L) object@Coeff$P else cb$P
-            cov_b <- lapply(seq_len(k), function(j) matrix(cb$sigma[1L, j]^2, 1L, 1L))
-            mb <- extract_var_mats(cb, S_list, nEq, k, n_lag, has_int)
-            eval_irf(mb$A, mb$c, cov_b, P_b)
-          }
-        }, error = function(e) NULL)
-        if (!is.null(res_b) && all(is.finite(res_b))) {
-          n_ok <- n_ok + 1L
-          draws[, , , , n_ok] <- res_b
+        spec <- ms_reconstruct_spec_uni(object)
+        if (is.null(spec) || spec$n_free != nrow(V)) {
+          cli::cli_warn("Could not reconstruct parameter specification matching `vcov`; skipping confidence bands.")
+          th_hat <- NULL
+        } else {
+          th_hat <- pack_free_unconstrained(object@paramVec, spec)
         }
       }
 
-      if (n_ok >= 5L) {
-        draws_ok <- draws[, , , , seq_len(n_ok), drop = FALSE]
-        alpha <- (1 - ci) / 2
-        lower_arr <- apply(draws_ok, c(1L, 2L, 3L, 4L), stats::quantile, probs = alpha, na.rm = TRUE)
-        upper_arr <- apply(draws_ok, c(1L, 2L, 3L, 4L), stats::quantile, probs = 1 - alpha, na.rm = TRUE)
-        dimnames(lower_arr) <- dnames
-        dimnames(upper_arr) <- dnames
+      if (!is.null(th_hat)) {
+        p_dim <- length(th_hat)
+        draws <- array(NA_real_, dim = c(n_ahead + 1L, nEq, nEq, k, n_boot))
+        n_ok <- 0L
+        for (b in seq_len(n_boot)) {
+          th_b <- th_hat + as.numeric(L_v %*% stats::rnorm(p_dim))
+          res_b <- tryCatch({
+            if (is_mv) {
+              cb <- mv_unpack_unconstrained(th_b, k, nEq, object@sizeModel$n_S, object@sizeModel$n_nS,
+                                            object@diag_cov, dist = object@distrib, n_z = n_z)
+              P_b <- if (n_z > 0L) object@Coeff$P else cb$P
+              cov_b <- irf_innov_cov_list(cb, object@distrib, k, is_mv = TRUE)
+              mb <- extract_var_mats(cb, S_list, nEq, k, n_lag, has_int)
+              eval_irf(mb$A, mb$c, cov_b, P_b)
+            } else {
+              rp <- unpack_free_unconstrained(th_b, spec)
+              cb <- unpack_raw_params(rp, k, spec$n_S, spec$n_nS, spec$dist, n_z = spec$n_z)
+              P_b <- if (spec$n_z > 0L) object@Coeff$P else cb$P
+              cov_b <- irf_innov_cov_list(cb, spec$dist, k, is_mv = FALSE)
+              mb <- extract_var_mats(cb, S_list, nEq, k, n_lag, has_int)
+              eval_irf(mb$A, mb$c, cov_b, P_b)
+            }
+          }, error = function(e) NULL)
+          if (!is.null(res_b) && all(is.finite(res_b))) {
+            n_ok <- n_ok + 1L
+            draws[, , , , n_ok] <- res_b
+          }
+        }
+
+        if (n_ok >= 5L) {
+          draws_ok <- draws[, , , , seq_len(n_ok), drop = FALSE]
+          alpha <- (1 - ci) / 2
+          lower_arr <- apply(draws_ok, c(1L, 2L, 3L, 4L), stats::quantile, probs = alpha, na.rm = TRUE)
+          upper_arr <- apply(draws_ok, c(1L, 2L, 3L, 4L), stats::quantile, probs = 1 - alpha, na.rm = TRUE)
+          dimnames(lower_arr) <- dnames
+          dimnames(upper_arr) <- dnames
+        }
       }
     }
   }
@@ -507,13 +527,12 @@ ms_fevd <- function(object, n_ahead = 12L,
     nEq <- as.integer(object@nEq)
     eq_names <- if (!is.null(object@sizeModel$eq_names)) object@sizeModel$eq_names else sprintf("Eq%d", seq_len(nEq))
     S_list <- object@sizeModel$S
-    cov_list <- object@Coeff$covMat
   } else {
     nEq <- 1L
     eq_names <- "y"
     S_list <- list(object@sizeModel$S)
-    cov_list <- lapply(seq_len(k), function(j) matrix(object@Coeff$sigma[1L, j]^2, 1L, 1L))
   }
+  cov_list <- irf_innov_cov_list(object@Coeff, object@distrib, k, is_mv)
 
   mats <- extract_var_mats(object@Coeff, S_list, nEq, k, n_lag, has_int)
   fevd_arr <- array(0, dim = c(H, nEq, nEq, k))
@@ -596,10 +615,13 @@ print.ms_fevd <- function(x, horizon = max(x$horizons), ...) {
 #' @export
 plot.ms_fevd <- function(x, response = x$eq_names[1L], regime = 1L, ...) {
   j <- as.integer(regime)
-  mat <- t(x$fevd[, response, , j])
-  if (!is.matrix(mat)) {
-    mat <- matrix(mat, nrow = length(x$eq_names), dimnames = list(x$eq_names, as.character(x$horizons)))
-  }
+  sub <- x$fevd[, response, , j, drop = FALSE]
+  mat <- matrix(
+    as.numeric(aperm(sub, c(3L, 1L, 2L, 4L))),
+    nrow = length(x$eq_names),
+    ncol = length(x$horizons),
+    dimnames = list(x$eq_names, as.character(x$horizons))
+  )
   cols <- ms_state_colors(length(x$eq_names))
   graphics::barplot(
     mat,

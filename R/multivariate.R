@@ -632,9 +632,12 @@ ms_fit_mv <- function(dep, indep, S, k = 2L, diag_cov = TRUE,
 #'
 #' @return An S7 object of class [MS_MV_Simul].
 #' @keywords internal
-ms_simulate_mv <- function(nr, coeff, k = 2L, init_prob = "ergodic") {
+ms_simulate_mv <- function(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic") {
   if (!is.numeric(nr) || length(nr) != 1L || nr <= 0) {
     cli::cli_abort("{.arg nr} must be a positive integer.")
+  }
+  if (!is.character(dist) || length(dist) != 1L || !(dist %in% c("Normal", "t"))) {
+    cli::cli_abort("For multivariate simulation, {.arg dist} must be {.val Normal} or {.val t}.")
   }
   if (!is.matrix(coeff$P) || !identical(dim(coeff$P), c(as.integer(k), as.integer(k)))) {
     cli::cli_abort("{.code coeff$P} must be a {k} x {k} matrix.")
@@ -650,6 +653,19 @@ ms_simulate_mv <- function(nr, coeff, k = 2L, init_prob = "ergodic") {
     cli::cli_abort("{.code coeff$S} must be a list of length >= 2 for multivariate simulation.")
   }
 
+  v_vec <- NULL
+  if (dist == "t") {
+    if (is.null(coeff$v)) {
+      cli::cli_abort("For multivariate {.arg dist} = {.val t}, {.code coeff$v} must be supplied.")
+    }
+    v_vec <- as.numeric(coeff$v)
+    if (length(v_vec) == 1L) v_vec <- rep(v_vec, k)
+    if (length(v_vec) != k || any(!is.finite(v_vec)) || any(v_vec <= 0)) {
+      cli::cli_abort("For multivariate {.arg dist} = {.val t}, {.code coeff$v} must contain {k} positive degrees of freedom.")
+    }
+    coeff$v <- matrix(v_vec, nrow = 1L, ncol = k)
+  }
+
   u <- stats::runif(nr)
   States <- simulate_states_cpp(nr, coeff$P, u, init_prob = init_prob)
 
@@ -659,7 +675,12 @@ ms_simulate_mv <- function(nr, coeff, k = 2L, init_prob = "ergodic") {
   err_list <- vector("list", k)
   for (j in seq_len(k)) {
     R_chol <- chol(coeff$covMat[[j]])
-    err_list[[j]] <- matrix(stats::rnorm(nr * nEq), nrow = nr, ncol = nEq) %*% R_chol
+    Z_j <- matrix(stats::rnorm(nr * nEq), nrow = nr, ncol = nEq) %*% R_chol
+    if (dist == "t") {
+      w_scale <- sqrt(stats::rchisq(nr, df = v_vec[j]) / v_vec[j])
+      Z_j <- Z_j / w_scale
+    }
+    err_list[[j]] <- Z_j
   }
 
   for (eq in seq_len(nEq)) {
@@ -725,7 +746,8 @@ ms_simulate_mv <- function(nr, coeff, k = 2L, init_prob = "ergodic") {
 ms_forecast_mv <- function(object, newdata = NULL, n_ahead = 1L,
                            tvtp_newdata = NULL,
                            method = c("analytic", "simulate"),
-                           n_sim = 500L, level = 0.95) {
+                           n_sim = 500L, level = 0.95,
+                           init_prob = NULL) {
   if (!S7::S7_inherits(object, MS_MV_Model)) {
     cli::cli_abort("{.arg object} must be an S7 object of class {.cls MS_MV_Model}.")
   }
@@ -737,7 +759,15 @@ ms_forecast_mv <- function(object, newdata = NULL, n_ahead = 1L,
   nEq <- object@nEq
   k <- object@k
   Coeff <- object@Coeff
-  cur_prob_init <- as.numeric(object@filtProb[object@sizeModel$nr, ])
+  cur_prob_init <- if (is.null(init_prob)) {
+    as.numeric(object@filtProb[object@sizeModel$nr, ])
+  } else {
+    ip <- as.numeric(init_prob)
+    if (length(ip) != k || any(!is.finite(ip)) || any(ip < 0) || sum(ip) <= 0) {
+      cli::cli_abort("{.arg init_prob} must be a non-negative numeric vector of length {k} with positive sum.")
+    }
+    ip / sum(ip)
+  }
 
   is_mvt <- identical(object@distrib, "t")
   v_vec <- if (is_mvt) as.numeric(Coeff$v) else NULL
@@ -953,13 +983,36 @@ ms_forecast_mv <- function(object, newdata = NULL, n_ahead = 1L,
   }
 
   # Exogenous newdata forecast
-  if (!is.list(newdata)) {
-    newdata <- rep(list(as.matrix(newdata)), nEq)
-  } else {
-    newdata <- lapply(newdata, as.matrix)
+  coerce_eq_mat <- function(x, eq) {
+    n_expected <- length(object@sizeModel$S[[eq]])
+    if (is.null(dim(x))) {
+      x_num <- as.numeric(x)
+      if (length(x_num) == n_expected) {
+        return(matrix(x_num, nrow = 1L, ncol = n_expected))
+      }
+      cli::cli_abort(
+        "Vector {.arg newdata} for equation {eq} has length {length(x_num)}, expected {n_expected}."
+      )
+    }
+    as.matrix(x)
   }
-  if (length(newdata) != nEq) {
-    cli::cli_abort("{.arg newdata} list length ({length(newdata)}) must equal {.arg nEq} ({nEq}).")
+
+  if (!is.list(newdata)) {
+    newdata <- lapply(seq_len(nEq), function(eq) coerce_eq_mat(newdata, eq))
+  } else {
+    if (length(newdata) != nEq) {
+      cli::cli_abort("{.arg newdata} list length ({length(newdata)}) must equal {.arg nEq} ({nEq}).")
+    }
+    newdata <- lapply(seq_len(nEq), function(eq) coerce_eq_mat(newdata[[eq]], eq))
+  }
+
+  for (eq in seq_len(nEq)) {
+    n_expected <- length(object@sizeModel$S[[eq]])
+    if (ncol(newdata[[eq]]) != n_expected) {
+      cli::cli_abort(
+        "{.code ncol(newdata[[{eq}]])} ({ncol(newdata[[eq]])}) must match the number of regressors ({n_expected}) in equation {eq}."
+      )
+    }
   }
 
   if (nrow(newdata[[1L]]) > 1L && n_ahead == 1L) {

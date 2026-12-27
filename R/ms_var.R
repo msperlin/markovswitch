@@ -93,8 +93,9 @@ ms_var_fit <- function(dep, n_lag = 1L, k = 2L, intercept = TRUE,
   n_lag <- as.integer(n_lag)
   nr <- nrow(dep)
   nEq <- ncol(dep)
-  if (nr <= n_lag + 2L) {
-    cli::cli_abort("{.arg dep} has too few observations ({nr}) for {.arg n_lag} = {n_lag}.")
+  min_nr <- n_lag + max(n_lag, 3L)
+  if (nr < min_nr) {
+    cli::cli_abort("{.arg dep} has too few observations ({nr}) for {.arg n_lag} = {n_lag} (need at least {min_nr}).")
   }
 
   dep_trimmed <- dep[(n_lag + 1L):nr, , drop = FALSE]
@@ -173,6 +174,12 @@ ms_var_fit <- function(dep, n_lag = 1L, k = 2L, intercept = TRUE,
     if (!is.null(tvtp_indep)) {
       cli::cli_abort("{.arg type} = {.val MSM} does not currently support {.arg tvtp_indep}.")
     }
+    if (!identical(switching, "all")) {
+      cli::cli_warn("{.arg switching} is ignored for {.arg type} = {.val MSM} (Hamilton MSM always switches the mean with regime-invariant AR coefficients).")
+    }
+    if (!isTRUE(intercept)) {
+      cli::cli_warn("{.arg intercept} = {.val FALSE} is ignored for {.arg type} = {.val MSM} (Hamilton MSM always includes regime-switching means).")
+    }
     fit <- ms_msm_ar_fit(
       dep = dep_trimmed[, 1L],
       X_lags = X_lags,
@@ -228,8 +235,13 @@ ms_var_fit <- function(dep, n_lag = 1L, k = 2L, intercept = TRUE,
   if (!(dist %in% c("Normal", "t"))) {
     cli::cli_abort("Multivariate MS-VAR supports {.arg dist} = {.val Normal} or {.val t}.")
   }
-  if (!is.null(const_coeff) || !isTRUE(switching_dist)) {
-    cli::cli_warn("{.arg const_coeff} and {.arg switching_dist} are only supported for univariate MS-AR models and are ignored for MS-VAR.")
+  ignored_mv <- c(
+    if (!is.null(const_coeff)) "const_coeff",
+    if (!isTRUE(switching_sigma)) "switching_sigma",
+    if (!isTRUE(switching_dist)) "switching_dist"
+  )
+  if (length(ignored_mv) > 0L) {
+    cli::cli_warn("{.arg {ignored_mv}} {?is/are} only supported for univariate MS-AR models and {?is/are} ignored for MS-VAR.")
   }
 
   fit <- ms_fit_mv(
@@ -454,7 +466,12 @@ ms_msm_ar_fit <- function(dep, X_lags, n_lag, k, dist, switching_sigma,
     )
   }
 
-  opt_eff <- if (optimizer %in% c("EM", "EM-BFGS")) "BFGS" else optimizer
+  if (optimizer %in% c("EM", "EM-BFGS")) {
+    cli::cli_warn("{.arg optimizer} = {.val {optimizer}} is not supported for {.arg type} = {.val MSM}; falling back to {.val BFGS}.")
+    opt_eff <- "BFGS"
+  } else {
+    opt_eff <- optimizer
+  }
   neg_ll <- function(th) -msm_eval(th, type = "optim")
 
   starts_list <- vector("list", n_starts)

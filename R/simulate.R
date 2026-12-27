@@ -68,7 +68,9 @@ normalize_sim_coeff_uni <- function(coeff, k, dist) {
   } else if (!is.null(coeff$nS_param) && !is.matrix(coeff$nS_param)) {
     coeff$nS_param <- matrix(as.numeric(coeff$nS_param), ncol = 1L)
   }
-  if (!is.null(coeff$S_param) && !is.matrix(coeff$S_param)) {
+  if (is.null(coeff$S_param) && identical(n_S, 0L)) {
+    coeff$S_param <- matrix(numeric(0), nrow = 0L, ncol = k)
+  } else if (!is.null(coeff$S_param) && !is.matrix(coeff$S_param)) {
     sp_v <- as.numeric(coeff$S_param)
     if (!is.na(n_S) && n_S > 0L && length(sp_v) == n_S * k) {
       coeff$S_param <- matrix(sp_v, nrow = n_S, ncol = k)
@@ -150,16 +152,17 @@ ms_simulate <- function(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic
     coeff <- c_in
   } else if (S7::S7_inherits(coeff, MS_MV_Model)) {
     k <- as.integer(coeff@k)
+    dist <- coeff@distrib
     c_in <- coeff@Coeff
     c_in$S <- coeff@sizeModel$S
     c_in$S_param <- c_in$indep_S
     c_in$nS_param <- c_in$indep_nS
-    return(ms_simulate_mv(nr = nr, coeff = c_in, k = k, init_prob = init_prob))
+    return(ms_simulate_mv(nr = nr, coeff = c_in, k = k, dist = dist, init_prob = init_prob))
   }
   if (is.list(coeff$S) || !is.null(coeff$covMat)) {
     if (is.null(coeff$S_param) && !is.null(coeff$indep_S)) coeff$S_param <- coeff$indep_S
     if (is.null(coeff$nS_param) && !is.null(coeff$indep_nS)) coeff$nS_param <- coeff$indep_nS
-    return(ms_simulate_mv(nr = nr, coeff = coeff, k = k, init_prob = init_prob))
+    return(ms_simulate_mv(nr = nr, coeff = coeff, k = k, dist = dist, init_prob = init_prob))
   }
   valid_dists <- c("Normal", "t", "GED", "sNormal", "st", "sGED")
   if (!is.character(dist) || length(dist) != 1L || !(dist %in% valid_dists)) {
@@ -182,17 +185,18 @@ ms_simulate <- function(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic
   if (any(coeff$P < 0) || any(coeff$P > 1)) {
     cli::cli_abort("All entries of `coeff$P` must lie in [0, 1].")
   }
-  if (any(coeff$sigma < 0)) {
-    cli::cli_abort("All values in `coeff$sigma` must be non-negative.")
+  if (is.null(coeff$sigma) || !is.matrix(coeff$sigma) || ncol(coeff$sigma) != k ||
+      any(!is.finite(coeff$sigma)) || any(coeff$sigma < 0)) {
+    cli::cli_abort("`coeff$sigma` must be a non-negative numeric vector or 1 x {k} matrix of length {k}.")
   }
-  if (!all(coeff$S %in% c(0, 1))) {
-    cli::cli_abort("`coeff$S` must contain only `0` and `1` values.")
+  if (is.null(coeff$S) || length(coeff$S) == 0L || !all(coeff$S %in% c(0, 1))) {
+    cli::cli_abort("`coeff$S` must be a non-empty vector containing only `0` and `1` values.")
   }
-  if (nrow(coeff$nS_param) != sum(coeff$S == 0)) {
-    cli::cli_abort("`nrow(coeff$nS_param)` ({nrow(coeff$nS_param)}) must equal the number of zeros in `coeff$S` ({sum(coeff$S == 0)}).")
+  if (is.null(coeff$nS_param) || !is.matrix(coeff$nS_param) || nrow(coeff$nS_param) != sum(coeff$S == 0)) {
+    cli::cli_abort("`nrow(coeff$nS_param)` must equal the number of zeros in `coeff$S` ({sum(coeff$S == 0)}).")
   }
-  if (nrow(coeff$S_param) != sum(coeff$S == 1)) {
-    cli::cli_abort("`nrow(coeff$S_param)` ({nrow(coeff$S_param)}) must equal the number of ones in `coeff$S` ({sum(coeff$S == 1)}).")
+  if (is.null(coeff$S_param) || !is.matrix(coeff$S_param) || nrow(coeff$S_param) != sum(coeff$S == 1)) {
+    cli::cli_abort("`nrow(coeff$S_param)` must equal the number of ones in `coeff$S` ({sum(coeff$S == 1)}).")
   }
   if (ncol(coeff$S_param) != k) {
     cli::cli_abort("`ncol(coeff$S_param)` ({ncol(coeff$S_param)}) must equal `k` ({k}).")
@@ -231,7 +235,8 @@ ms_simulate <- function(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic
 
   onesVec <- matrix(1, nrow = k, ncol = 1L)
   nS_contrib <- if (length(S_nS) > 0L) indep_nS %*% coeff$nS_param else matrix(0, nrow = nr, ncol = 1L)
-  Sim_x <- nS_contrib + (States * (indep_S %*% coeff$S_param)) %*% onesVec + (States * rndError) %*% onesVec
+  S_contrib <- if (length(S_S) > 0L) (States * (indep_S %*% coeff$S_param)) %*% onesVec else matrix(0, nrow = nr, ncol = 1L)
+  Sim_x <- nS_contrib + S_contrib + (States * rndError) %*% onesVec
 
   MS_Simul(
     nr = nr,
