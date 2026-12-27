@@ -514,6 +514,22 @@ SEXP kim_smoother_c(SEXP filt_sexp, SEXP pred_sexp, SEXP P_sexp) {
       for (int j1 = 0; j1 < k; ++j1) {
         MAT(smooth, t, j1, nr) /= row_sum;
       }
+    } else {
+      double filt_sum = 0.0;
+      for (int j1 = 0; j1 < k; ++j1) {
+        const double fv = MAT(filt, t, j1, nr);
+        if (R_FINITE(fv) && fv > 0.0) filt_sum += fv;
+      }
+      if (filt_sum > 0.0) {
+        for (int j1 = 0; j1 < k; ++j1) {
+          const double fv = MAT(filt, t, j1, nr);
+          MAT(smooth, t, j1, nr) = (R_FINITE(fv) && fv > 0.0) ? (fv / filt_sum) : 0.0;
+        }
+      } else {
+        for (int j1 = 0; j1 < k; ++j1) {
+          MAT(smooth, t, j1, nr) = 1.0 / (double)k;
+        }
+      }
     }
   }
 
@@ -568,6 +584,22 @@ SEXP kim_smoother_tvtp_c(SEXP filt_sexp, SEXP pred_sexp, SEXP P_arr_sexp) {
     if (row_sum > 0.0) {
       for (int j1 = 0; j1 < k; ++j1) {
         MAT(smooth, t, j1, nr) /= row_sum;
+      }
+    } else {
+      double filt_sum = 0.0;
+      for (int j1 = 0; j1 < k; ++j1) {
+        const double fv = MAT(filt, t, j1, nr);
+        if (R_FINITE(fv) && fv > 0.0) filt_sum += fv;
+      }
+      if (filt_sum > 0.0) {
+        for (int j1 = 0; j1 < k; ++j1) {
+          const double fv = MAT(filt, t, j1, nr);
+          MAT(smooth, t, j1, nr) = (R_FINITE(fv) && fv > 0.0) ? (fv / filt_sum) : 0.0;
+        }
+      } else {
+        for (int j1 = 0; j1 < k; ++j1) {
+          MAT(smooth, t, j1, nr) = 1.0 / (double)k;
+        }
       }
     }
   }
@@ -1038,15 +1070,21 @@ SEXP univariate_log_densities_c(SEXP dep_sexp, SEXP cond_mean_sexp,
       }
     } else if (dcode == 1) {
       const double df_j = dparam[j];
-      if (!R_FINITE(df_j) || df_j <= 0.0) {
+      if (!R_FINITE(df_j) || df_j <= (is_skew ? 1.0 : 0.0)) {
         for (int t = 0; t < nr; ++t) {
           MAT(ll, t, j, nr) = ISNA(dep[t]) ? NA_REAL : -1e6;
         }
         continue;
       }
-      const double M1 = (df_j > 1.05)
+      const double M1 = is_skew
         ? (sqrt(df_j / M_PI) * exp(lgammafn(0.5 * (df_j - 1.0)) - lgammafn(0.5 * df_j)))
-        : sqrt_2_over_pi;
+        : 0.0;
+      if (is_skew && !R_FINITE(M1)) {
+        for (int t = 0; t < nr; ++t) {
+          MAT(ll, t, j, nr) = ISNA(dep[t]) ? NA_REAL : -1e6;
+        }
+        continue;
+      }
       const double ez = is_skew ? (M1 * (xi - inv_xi)) : 0.0;
       const double half_vp1 = 0.5 * (df_j + 1.0);
       const double c1 = lgammafn(half_vp1) - lgammafn(0.5 * df_j)
@@ -1070,7 +1108,13 @@ SEXP univariate_log_densities_c(SEXP dep_sexp, SEXP cond_mean_sexp,
         }
         continue;
       }
-      const double M1 = is_skew ? (pow(2.0, K_j) * exp(lgammafn(2.0 * K_j) - lgammafn(K_j))) : 0.0;
+      const double M1 = is_skew ? exp(K_j * log2_val + lgammafn(2.0 * K_j) - lgammafn(K_j)) : 0.0;
+      if (is_skew && !R_FINITE(M1)) {
+        for (int t = 0; t < nr; ++t) {
+          MAT(ll, t, j, nr) = ISNA(dep[t]) ? NA_REAL : -1e6;
+        }
+        continue;
+      }
       const double ez = is_skew ? (M1 * (xi - inv_xi)) : 0.0;
       const double inv_K = 1.0 / K_j;
       const double c_ged = -(K_j + 1.0) * log2_val - log_sig - lgammafn(K_j + 1.0) + log_skew_norm;

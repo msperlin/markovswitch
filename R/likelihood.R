@@ -23,8 +23,8 @@ regime_innovation_var <- function(Coeff, dist) {
       v <- as.numeric(Coeff$v)
       return(ifelse(v > 2, sig2 * v / (v - 2), sig2))
     }
-    K <- as.numeric(Coeff$K)
-    return(sig2 * (2^(2 * K)) * exp(lgamma(3 * K) - lgamma(K)))
+    K <- pmin(as.numeric(Coeff$K), 50)
+    return(sig2 * exp(2 * K * log(2) + lgamma(3 * K) - lgamma(K)))
   }
   # Fernandez-Steel skewed innovation variance: Var(Z) = M2*(xi^2 + 1/xi^2 - 1) - (M1*(xi - 1/xi))^2
   xi <- as.numeric(Coeff$skew)
@@ -33,12 +33,12 @@ regime_innovation_var <- function(Coeff, dist) {
     M2 <- rep(1, length(sig2))
   } else if (bdist == "t") {
     v <- as.numeric(Coeff$v)
-    M1 <- ifelse(v > 1.05, sqrt(v / pi) * exp(lgamma(0.5 * (v - 1)) - lgamma(0.5 * v)), sqrt(2 / pi))
+    M1 <- ifelse(v > 1, sqrt(v / pi) * exp(lgamma(0.5 * (v - 1)) - lgamma(0.5 * v)), sqrt(2 / pi))
     M2 <- ifelse(v > 2, v / (v - 2), rep(1, length(sig2)))
   } else {
-    K <- as.numeric(Coeff$K)
-    M1 <- (2^K) * exp(lgamma(2 * K) - lgamma(K))
-    M2 <- (2^(2 * K)) * exp(lgamma(3 * K) - lgamma(K))
+    K <- pmin(as.numeric(Coeff$K), 50)
+    M1 <- exp(K * log(2) + lgamma(2 * K) - lgamma(K))
+    M2 <- exp(2 * K * log(2) + lgamma(3 * K) - lgamma(K))
   }
   ez <- M1 * (xi - 1 / xi)
   ez2 <- M2 * (xi^2 + 1 / (xi^2) - 1)
@@ -178,6 +178,12 @@ build_param_spec <- function(k, n_S, n_nS, dist,
                              z_names = NULL) {
   has_tvtp <- (n_z > 0L)
 
+  validate_const_numeric <- function(x, field) {
+    if (any(is.nan(x)) || any(is.infinite(x))) {
+      cli::cli_abort("`const_coeff${field}` must not contain {.val NaN} or infinite values (use {.val NA} for free parameters).")
+    }
+  }
+
   # Sigma mask: length k if switching_sigma else length 1
   n_sig <- if (switching_sigma) k else 1L
   sig_fixed <- rep(NA_real_, n_sig)
@@ -186,6 +192,7 @@ build_param_spec <- function(k, n_S, n_nS, dist,
     if (length(s_in) != n_sig) {
       cli::cli_abort("`const_coeff$sigma` must have length {n_sig}.")
     }
+    validate_const_numeric(s_in, "sigma")
     if (any(!is.na(s_in) & s_in <= 0)) {
       cli::cli_abort("Fixed values in `const_coeff$sigma` must be strictly positive.")
     }
@@ -199,6 +206,7 @@ build_param_spec <- function(k, n_S, n_nS, dist,
     if (length(ns_in) != n_nS) {
       cli::cli_abort("`const_coeff$indep_nS` must have length {n_nS}.")
     }
+    validate_const_numeric(ns_in, "indep_nS")
     nS_fixed <- ns_in
   }
 
@@ -209,6 +217,7 @@ build_param_spec <- function(k, n_S, n_nS, dist,
     if (!identical(dim(smat), c(as.integer(n_S), as.integer(k)))) {
       cli::cli_abort("`const_coeff$indep_S` must be a {n_S} x {k} matrix.")
     }
+    validate_const_numeric(as.numeric(smat), "indep_S")
     S_fixed <- as.numeric(smat)
   }
 
@@ -223,11 +232,12 @@ build_param_spec <- function(k, n_S, n_nS, dist,
     if (length(dp_in) != n_dp) {
       cli::cli_abort("`const_coeff${dp_name}` must have length {n_dp}.")
     }
+    validate_const_numeric(dp_in, dp_name)
     if (bdist == "t" && any(!is.na(dp_in) & dp_in <= 1)) {
       cli::cli_abort("Fixed values in `const_coeff$v` must be > 1.")
     }
-    if (bdist == "GED" && any(!is.na(dp_in) & dp_in <= 0)) {
-      cli::cli_abort("Fixed values in `const_coeff$K` must be > 0.")
+    if (bdist == "GED" && any(!is.na(dp_in) & (dp_in <= 0 | dp_in > 50))) {
+      cli::cli_abort("Fixed values in `const_coeff$K` must be in (0, 50].")
     }
     dp_fixed <- dp_in
   }
@@ -241,6 +251,7 @@ build_param_spec <- function(k, n_S, n_nS, dist,
     if (length(sk_in) != n_sk) {
       cli::cli_abort("`const_coeff$skew` must have length {n_sk}.")
     }
+    validate_const_numeric(sk_in, "skew")
     if (any(!is.na(sk_in) & sk_in <= 0)) {
       cli::cli_abort("Fixed values in `const_coeff$skew` must be > 0.")
     }
@@ -254,6 +265,7 @@ build_param_spec <- function(k, n_S, n_nS, dist,
     if (!identical(dim(pmat), c(as.integer(k), as.integer(k)))) {
       cli::cli_abort("`const_coeff$P` must be a {k} x {k} matrix.")
     }
+    validate_const_numeric(as.numeric(pmat), "P")
     for (j in seq_len(k)) {
       col_j <- pmat[, j]
       if (all(is.na(col_j))) {
@@ -264,7 +276,8 @@ build_param_spec <- function(k, n_S, n_nS, dist,
         if (any(col_j < 0) || any(col_j > 1) || abs(sum(col_j) - 1) > 1e-4) {
           cli::cli_abort("Fixed column {j} of `const_coeff$P` must contain probabilities in [0, 1] summing to 1.")
         }
-        P_col_fixed[[j]] <- as.numeric(col_j)
+        col_j <- as.numeric(col_j)
+        P_col_fixed[[j]] <- col_j / sum(col_j)
       }
     }
   } else if (has_tvtp && !is.null(const_coeff$P)) {
@@ -339,9 +352,10 @@ pack_free_unconstrained <- function(raw_param, spec) {
     free_dp <- is.na(spec$dp_fixed)
     if (any(free_dp)) {
       if (bdist == "t") {
-        out <- c(out, log(pmax(dp_vals[free_dp] - 1, 1e-4)))
+        v_min <- if (is_skew_dist(spec$dist)) 1.05 else 1.0
+        out <- c(out, log(pmax(dp_vals[free_dp] - v_min, 1e-4)))
       } else {
-        out <- c(out, log(pmax(dp_vals[free_dp], 1e-4)))
+        out <- c(out, log(pmin(pmax(dp_vals[free_dp], 1e-4), 50)))
       }
     }
   }
@@ -412,9 +426,10 @@ unpack_free_unconstrained <- function(theta_free, spec) {
     if (any(free_dp)) {
       raw_u <- take(sum(free_dp))
       if (bdist == "t") {
-        dp_vec[free_dp] <- 1 + exp(pmin(pmax(raw_u, -12), 12))
+        v_min <- if (is_skew_dist(spec$dist)) 1.05 else 1.0
+        dp_vec[free_dp] <- v_min + exp(pmin(pmax(raw_u, -12), 12))
       } else {
-        dp_vec[free_dp] <- exp(pmin(pmax(raw_u, -8), 8))
+        dp_vec[free_dp] <- exp(pmin(pmax(raw_u, -8), log(50)))
       }
     }
     dp_full <- if (spec$switching_dist) dp_vec else rep(dp_vec[1L], spec$k)
@@ -613,8 +628,8 @@ ms_loglik <- function(param, dep, indep_S, indep_nS, k, S,
     if (any(!is.finite(param)) ||
         any(Coeff$sigma <= 0) ||
         (n_z == 0L && (any(Coeff$P < 0) || any(Coeff$P > 1))) ||
-        (bdist == "t" && any(Coeff$v <= 0)) ||
-        (bdist == "GED" && any(Coeff$K <= 0)) ||
+        (bdist == "t" && any(Coeff$v <= (if (is_skew_dist(dist)) 1 else 0))) ||
+        (bdist == "GED" && any(Coeff$K <= 0 | Coeff$K > 50)) ||
         (is_skew_dist(dist) && any(Coeff$skew <= 0))) {
       return(-nr * 100)
     }

@@ -49,28 +49,63 @@ ms_filter <- function(object, newdata, dep = NULL, tvtp_newdata = NULL,
   if (is_uni) {
     Z_new <- NULL
     if (is.data.frame(newdata) && !is.null(object@formula)) {
-      rhs_vars <- all.vars(object@formula[-2L])
-      tvtp_vars <- if (!is.null(object@tvtp_formula)) all.vars(object@tvtp_formula) else character(0)
+      if (length(object@formula) != 3L) {
+        cli::cli_abort("`object@formula` must be a two-sided R {.cls formula} object.")
+      }
+      tt <- stats::terms(object@formula, data = newdata)
+      rhs_vars <- all.vars(stats::delete.response(tt))
+      use_sep_tvtp <- !is.null(object@tvtp_formula) && !is.null(tvtp_newdata)
+      tt_tvtp <- NULL
+      tvtp_vars <- character(0)
+      if (!is.null(object@tvtp_formula) && !use_sep_tvtp) {
+        tt_tvtp <- stats::terms(object@tvtp_formula, data = newdata)
+        tvtp_vars <- all.vars(tt_tvtp)
+      }
       pred_vars <- unique(c(rhs_vars, tvtp_vars))
       keep_rows <- if (length(pred_vars) > 0L) {
         stats::complete.cases(newdata[, pred_vars, drop = FALSE])
       } else {
         rep(TRUE, nrow(newdata))
       }
+      if (use_sep_tvtp && is.data.frame(tvtp_newdata) && nrow(tvtp_newdata) == nrow(newdata)) {
+        tt_tvtp <- stats::terms(object@tvtp_formula, data = tvtp_newdata)
+        tvtp_sep_vars <- all.vars(tt_tvtp)
+        if (length(tvtp_sep_vars) > 0L) {
+          keep_rows <- keep_rows & stats::complete.cases(tvtp_newdata[, tvtp_sep_vars, drop = FALSE])
+        }
+      }
       nd_clean <- newdata[keep_rows, , drop = FALSE]
-      mf <- stats::model.frame(object@formula, data = nd_clean, na.action = stats::na.pass)
+      mf <- stats::model.frame(tt, data = nd_clean, na.action = stats::na.pass)
       y_new <- as.numeric(stats::model.response(mf))
-      X_new <- stats::model.matrix(object@formula, data = mf)
+      X_new <- stats::model.matrix(tt, data = mf)
       if (!is.null(object@tvtp_formula)) {
-        Z_new <- if (!is.null(tvtp_newdata)) {
-          if (is.data.frame(tvtp_newdata)) stats::model.matrix(object@tvtp_formula, data = tvtp_newdata)
-          else as.matrix(tvtp_newdata)
+        if (use_sep_tvtp) {
+          if (is.data.frame(tvtp_newdata)) {
+            tvtp_use <- if (nrow(tvtp_newdata) == nrow(newdata)) {
+              tvtp_newdata[keep_rows, , drop = FALSE]
+            } else {
+              tvtp_newdata
+            }
+            if (is.null(tt_tvtp)) {
+              tt_tvtp <- stats::terms(object@tvtp_formula, data = tvtp_use)
+            }
+            Z_new <- stats::model.matrix(tt_tvtp, data = tvtp_use)
+          } else {
+            Z_mat <- as.matrix(tvtp_newdata)
+            Z_new <- if (nrow(Z_mat) == nrow(newdata)) {
+              Z_mat[keep_rows, , drop = FALSE]
+            } else {
+              Z_mat
+            }
+          }
         } else {
-          stats::model.matrix(object@tvtp_formula, data = nd_clean)
+          Z_new <- stats::model.matrix(tt_tvtp, data = nd_clean)
         }
       }
       if (is.null(time_index)) {
         time_index <- extract_time_index(data = nd_clean, nr = nrow(nd_clean))
+      } else if (length(time_index) == nrow(newdata)) {
+        time_index <- time_index[keep_rows]
       }
     } else {
       if (is.null(dep)) {
@@ -91,11 +126,33 @@ ms_filter <- function(object, newdata, dep = NULL, tvtp_newdata = NULL,
     }
 
     nr_new <- length(y_new)
+    if (nr_new < 1L) {
+      cli::cli_abort("`newdata` must contain at least 1 valid observation.")
+    }
+    if (!is.numeric(y_new) || any(is.nan(y_new)) || any(is.infinite(y_new[!is.na(y_new)]))) {
+      cli::cli_abort("{.arg dep} must be numeric and must not contain {.val NaN} or infinite values.")
+    }
+    validate_finite_numeric(X_new, "newdata")
     if (nrow(X_new) != nr_new) {
       cli::cli_abort("`nrow(newdata)` ({nrow(X_new)}) must equal `length(dep)` ({nr_new}).")
     }
     if (ncol(X_new) != object@sizeModel$nIndep) {
       cli::cli_abort("`ncol(newdata)` ({ncol(X_new)}) must match model predictors ({object@sizeModel$nIndep}).")
+    }
+    if (!is.null(time_index) && length(time_index) != nr_new) {
+      cli::cli_abort("{.code length(time_index)} ({length(time_index)}) must equal the number of observations ({nr_new}).")
+    }
+    if (isTRUE(object@sizeModel$has_tvtp)) {
+      if (is.null(Z_new)) {
+        cli::cli_abort("`tvtp_newdata` is required for TVTP models.")
+      }
+      validate_finite_numeric(Z_new, "tvtp_newdata")
+      if (nrow(Z_new) != nr_new) {
+        cli::cli_abort("`nrow(tvtp_newdata)` ({nrow(Z_new)}) must equal `length(dep)` ({nr_new}).")
+      }
+      if (ncol(Z_new) != object@sizeModel$n_z) {
+        cli::cli_abort("`ncol(tvtp_newdata)` ({ncol(Z_new)}) must equal `n_z` ({object@sizeModel$n_z}).")
+      }
     }
 
     S <- object@sizeModel$S
@@ -158,17 +215,39 @@ ms_filter <- function(object, newdata, dep = NULL, tvtp_newdata = NULL,
   }
   dep_orig <- dep
   Y_new <- as.matrix(dep)
+  validate_finite_numeric(Y_new, "dep")
   nEq <- as.integer(object@nEq)
   nr_new <- nrow(Y_new)
+  if (nr_new < 1L) {
+    cli::cli_abort("`dep` must contain at least 1 row.")
+  }
   if (ncol(Y_new) != nEq) {
     cli::cli_abort("`ncol(dep)` ({ncol(Y_new)}) must equal `nEq` ({nEq}).")
   }
   if (is.null(time_index)) {
     time_index <- extract_time_index(x = dep_orig, nr = nr_new)
+  } else if (length(time_index) != nr_new) {
+    cli::cli_abort("{.code length(time_index)} ({length(time_index)}) must equal `nrow(dep)` ({nr_new}).")
   }
 
-  X_list <- if (!is.list(newdata)) rep(list(as.matrix(newdata)), nEq) else lapply(newdata, as.matrix)
+  X_list <- if (!is.list(newdata) || is.data.frame(newdata)) {
+    rep(list(as.matrix(newdata)), nEq)
+  } else {
+    lapply(newdata, as.matrix)
+  }
   S_list <- object@sizeModel$S
+  if (length(X_list) != nEq) {
+    cli::cli_abort("`length(newdata)` ({length(X_list)}) must equal `nEq` ({nEq}).")
+  }
+  for (eq in seq_len(nEq)) {
+    validate_finite_numeric(X_list[[eq]], sprintf("newdata[[%d]]", eq))
+    if (nrow(X_list[[eq]]) != nr_new) {
+      cli::cli_abort("`nrow(newdata[[{eq}]])` ({nrow(X_list[[eq]])}) must equal `nrow(dep)` ({nr_new}).")
+    }
+    if (ncol(X_list[[eq]]) != length(S_list[[eq]])) {
+      cli::cli_abort("`ncol(newdata[[{eq}]])` ({ncol(X_list[[eq]])}) must match model predictors for equation {eq} ({length(S_list[[eq]])}).")
+    }
+  }
   is_t <- identical(object@distrib, "t")
   has_tvtp <- isTRUE(object@sizeModel$has_tvtp)
 
@@ -178,6 +257,7 @@ ms_filter <- function(object, newdata, dep = NULL, tvtp_newdata = NULL,
       cli::cli_abort("`tvtp_newdata` is required for multivariate TVTP models.")
     }
     Z_new <- as.matrix(tvtp_newdata)
+    validate_finite_numeric(Z_new, "tvtp_newdata")
     if (nrow(Z_new) != nr_new) {
       cli::cli_abort("`nrow(tvtp_newdata)` ({nrow(Z_new)}) must equal `nrow(dep)` ({nr_new}).")
     }

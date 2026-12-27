@@ -146,17 +146,17 @@ univariate_grad_unc <- function(theta_free, dep, indep_S, indep_nS, spec,
       dM1_dp <- 0
     } else if (bdist == "t") {
       v_j <- Coeff$v[1L, j]
-      if (v_j > 1.05) {
+      if (skew_dist && v_j > 1) {
         M1 <- sqrt(v_j / pi) * exp(lgamma(0.5 * (v_j - 1)) - lgamma(0.5 * v_j))
         dM1_dp <- 0.5 * M1 * (1 / v_j + digamma(0.5 * (v_j - 1)) - digamma(0.5 * v_j))
       } else {
-        M1 <- sqrt_2_over_pi
+        M1 <- 0
         dM1_dp <- 0
       }
     } else {
       K_j <- Coeff$K[1L, j]
-      M1 <- (2^K_j) * exp(lgamma(2 * K_j) - lgamma(K_j))
-      dM1_dp <- M1 * (log(2) + 2 * digamma(2 * K_j) - digamma(K_j))
+      M1 <- if (skew_dist) exp(K_j * log(2) + lgamma(2 * K_j) - lgamma(K_j)) else 0
+      dM1_dp <- if (skew_dist) M1 * (log(2) + 2 * digamma(2 * K_j) - digamma(K_j)) else 0
     }
 
     if (skew_dist && xi_j != 1) {
@@ -182,7 +182,8 @@ univariate_grad_unc <- function(theta_free, dep, indep_S, indep_nS, spec,
       if (skew_dist && xi_j != 1 && dM1_dp != 0) {
         d_v <- d_v + psi_w * s_vec * (xi_j - inv_xi) * dM1_dp
       }
-      d_eta_dp[j] <- (v_j - 1) * sum(w_j * d_v)
+      v_min <- if (skew_dist) 1.05 else 1.0
+      d_eta_dp[j] <- (v_j - v_min) * sum(w_j * d_v)
     } else {
       # GED: log g(w) = -(K+1)log(2) - lgamma(K+1) - 0.5 * |w|^(1/K)
       K_j <- Coeff$K[1L, j]

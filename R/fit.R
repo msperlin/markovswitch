@@ -162,7 +162,7 @@ run_optimizer <- function(theta0, fn,
   res <- stats::optim(par = theta0, fn = fn, gr = gr_use, method = optimizer, control = opt_ctrl)
   if (optimizer == "BFGS" && res$convergence != 0L) {
     res2 <- stats::optim(par = res$par, fn = fn, method = "Nelder-Mead",
-                         control = list(maxit = 2000L))
+                         control = opt_ctrl)
     if (res2$value < res$value) {
       res <- res2
     }
@@ -292,17 +292,20 @@ ms_fit_matrix <- function(dep, indep, S, k = 2L, dist = "Normal",
   if (nrow(dep) != nrow(indep)) {
     cli::cli_abort("The number of rows in {.arg dep} ({nrow(dep)}) must equal the number of rows in {.arg indep} ({nrow(indep)}).")
   }
-  if (!is.numeric(k) || length(k) != 1L || k < 2 || sum(S) == 0) {
-    cli::cli_abort("{.arg k} must be an integer >= 2 and {.arg S} must contain at least one {.val 1}.")
+  if (!is.numeric(k) || length(k) != 1L || !is.finite(k) || k < 2 || k != floor(k)) {
+    cli::cli_abort("{.arg k} must be a finite integer >= 2.")
+  }
+  if (!(is.numeric(S) || is.logical(S)) || anyNA(S) || any(!is.finite(S)) || !all(S %in% c(0, 1))) {
+    cli::cli_abort("{.arg S} must contain only {.code 0} and {.code 1} values (no {.val NA}, {.val NaN}, or infinite values).")
+  }
+  if (sum(S) == 0) {
+    cli::cli_abort("{.arg S} must contain at least one {.val 1}.")
   }
   if (ncol(indep) != length(S)) {
     cli::cli_abort("The number of columns in {.arg indep} ({ncol(indep)}) must match the length of {.arg S} ({length(S)}).")
   }
-  if (!all(S %in% c(0, 1))) {
-    cli::cli_abort("{.arg S} must contain only {.code 0} and {.code 1} values.")
-  }
-  if (!is.numeric(n_starts) || length(n_starts) != 1L || n_starts < 1) {
-    cli::cli_abort("{.arg n_starts} must be a positive integer.")
+  if (!is.numeric(n_starts) || length(n_starts) != 1L || !is.finite(n_starts) || n_starts < 1 || n_starts != floor(n_starts)) {
+    cli::cli_abort("{.arg n_starts} must be a finite positive integer.")
   }
 
   nr <- nrow(dep)
@@ -357,12 +360,24 @@ ms_fit_matrix <- function(dep, indep, S, k = 2L, dist = "Normal",
   }
   OLS_indep_nS[is.na(OLS_indep_nS)] <- 0
 
+  sd_dep <- max(stats::sd(dep_ok), 1e-4)
   OLS_indep_S <- unname(stats::lm.fit(indep_S[obs_ok, , drop = FALSE], dep_ok)$coefficients)
   OLS_indep_S[is.na(OLS_indep_S)] <- 0
 
-  param0_indep_S <- OLS_indep_S
-  for (i in 2:k) {
-    param0_indep_S <- c(param0_indep_S, OLS_indep_S / i)
+  if (!switching_sigma && all(abs(OLS_indep_S) < 1e-8 * sd_dep)) {
+    offsets <- seq(-0.25, 0.25, length.out = k) * sd_dep
+    x1_scale <- max(sqrt(mean(indep_S[obs_ok, 1L]^2)), 1e-8)
+    param0_indep_S <- numeric(0)
+    for (i in seq_len(k)) {
+      b_i <- OLS_indep_S
+      b_i[1L] <- b_i[1L] + offsets[i] / x1_scale
+      param0_indep_S <- c(param0_indep_S, b_i)
+    }
+  } else {
+    param0_indep_S <- OLS_indep_S
+    for (i in 2:k) {
+      param0_indep_S <- c(param0_indep_S, OLS_indep_S / i)
+    }
   }
 
   initial_pii <- 0.9
@@ -387,7 +402,6 @@ ms_fit_matrix <- function(dep, indep, S, k = 2L, dist = "Normal",
     param0_trans <- param0_P
   }
 
-  sd_dep <- max(stats::sd(dep_ok), 1e-4)
   sigma0 <- if (switching_sigma) sd_dep * seq(1.2, 0.8, length.out = k) else rep(sd_dep, k)
 
   bdist <- base_sym_dist(dist)
@@ -521,7 +535,6 @@ ms_fit_matrix <- function(dep, indep, S, k = 2L, dist = "Normal",
 
   theta_hat <- best_opt$par
   param_hat <- unpack_free_unconstrained(theta_hat, spec)
-  ll_hat <- -best_opt$value
 
   specOut <- ms_loglik(
     param = param_hat,
@@ -535,6 +548,7 @@ ms_fit_matrix <- function(dep, indep, S, k = 2L, dist = "Normal",
     init_prob = init_prob,
     tvtp_indep = tvtp_indep
   )
+  ll_hat <- specOut$LL
 
   # Standard errors via unconstrained Hessian/OPG + Delta method
   unc_ll_fn <- function(th) {
@@ -690,19 +704,21 @@ ms_fit <- function(formula, data, switching = NULL, tvtp = NULL, k = 2L,
   dist <- match.arg(dist)
   std_method <- match.arg(std_method)
   optimizer <- match.arg(optimizer)
-  if (!inherits(formula, "formula")) {
-    cli::cli_abort("{.arg formula} must be an R {.cls formula} object.")
+  if (!inherits(formula, "formula") || length(formula) != 3L) {
+    cli::cli_abort("{.arg formula} must be a two-sided R {.cls formula} object (e.g., {.code y ~ x1 + x2}).")
   }
   if (!is.data.frame(data)) {
     cli::cli_abort("{.arg data} must be a {.cls data.frame}.")
   }
-  if (!is.null(tvtp) && !inherits(tvtp, "formula")) {
-    cli::cli_abort("{.arg tvtp} must be a one-sided R {.cls formula} object.")
+  if (!is.null(tvtp) && (!inherits(tvtp, "formula") || length(tvtp) != 2L)) {
+    cli::cli_abort("{.arg tvtp} must be a one-sided R {.cls formula} object (e.g., {.code ~ z1}).")
   }
 
   # Keep rows with finite predictors/TVTP covariates; allow NA in response for Hamilton filter
-  rhs_vars <- all.vars(formula[-2L])
-  tvtp_vars <- if (!is.null(tvtp)) all.vars(tvtp) else character(0)
+  tt <- stats::terms(formula, data = data)
+  rhs_vars <- all.vars(stats::delete.response(tt))
+  tt_tvtp <- if (!is.null(tvtp)) stats::terms(tvtp, data = data) else NULL
+  tvtp_vars <- if (!is.null(tt_tvtp)) all.vars(tt_tvtp) else character(0)
   pred_vars <- unique(c(rhs_vars, tvtp_vars))
   keep_rows <- if (length(pred_vars) > 0L) {
     stats::complete.cases(data[, pred_vars, drop = FALSE])
@@ -717,12 +733,12 @@ ms_fit <- function(formula, data, switching = NULL, tvtp = NULL, k = 2L,
   }
   data_clean <- data[keep_rows, , drop = FALSE]
 
-  mf <- stats::model.frame(formula, data = data_clean, na.action = stats::na.pass)
+  mf <- stats::model.frame(tt, data = data_clean, na.action = stats::na.pass)
   dep <- stats::model.response(mf)
-  X <- stats::model.matrix(formula, data = mf)
+  X <- stats::model.matrix(tt, data = mf)
 
-  Z_tvtp <- if (!is.null(tvtp)) {
-    stats::model.matrix(tvtp, data = data_clean)
+  Z_tvtp <- if (!is.null(tt_tvtp)) {
+    stats::model.matrix(tt_tvtp, data = data_clean)
   } else {
     NULL
   }

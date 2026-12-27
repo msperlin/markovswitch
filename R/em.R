@@ -24,8 +24,12 @@ em_univariate_normal <- function(dep, indep_S, indep_nS, k, param0,
   prev_ll <- -Inf
   converged <- 1L
   ll <- -Inf
+  iter <- 0L
+  eval_final <- TRUE
+  maxit_int <- max(as.integer(maxit), 0L)
 
-  for (iter in seq_len(maxit)) {
+  if (maxit_int > 0L) {
+  for (iter in seq_len(maxit_int)) {
     # E-step
     cur_coeff <- list(
       sigma = matrix(sigma, nrow = 1L, ncol = k),
@@ -36,6 +40,7 @@ em_univariate_normal <- function(dep, indep_S, indep_nS, k, param0,
     dens <- compute_log_densities(y, indep_S, indep_nS, cur_coeff, k, "Normal")
     filt <- hamilton_filter_cpp(dens$log_lik, P, init_prob = init_prob)
     ll <- filt$ll
+    eval_final <- FALSE
     if (!is.finite(ll)) break
 
     smooth <- kim_smoother_cpp(filt$filt_prob, filt$pred_prob, P)
@@ -116,6 +121,20 @@ em_univariate_normal <- function(dep, indep_S, indep_nS, k, param0,
       }
       sigma <- rep(sqrt(max(tot_ss / n_obs_ok, 1e-8)), k)
     }
+    eval_final <- TRUE
+  }
+  }
+
+  if (eval_final) {
+    cur_coeff <- list(
+      sigma = matrix(sigma, nrow = 1L, ncol = k),
+      indep_nS = matrix(beta_nS, nrow = n_nS, ncol = 1L),
+      indep_S = beta_S,
+      P = P
+    )
+    dens <- compute_log_densities(y, indep_S, indep_nS, cur_coeff, k, "Normal")
+    filt <- hamilton_filter_cpp(dens$log_lik, P, init_prob = init_prob)
+    ll <- filt$ll
   }
 
   raw_param <- c(sigma, beta_nS, as.numeric(beta_S), as.numeric(P[1:(k - 1L), , drop = FALSE]))
@@ -186,8 +205,12 @@ em_multivariate_normal <- function(dep, indep_S_list, indep_nS_list,
   prev_ll <- -Inf
   converged <- 1L
   ll <- -Inf
+  iter <- 0L
+  eval_final <- TRUE
+  maxit_int <- max(as.integer(maxit), 0L)
 
-  for (iter in seq_len(maxit)) {
+  if (maxit_int > 0L) {
+  for (iter in seq_len(maxit_int)) {
     # E-step (reusing E_list from initial state or previous M-step)
     log_lik <- matrix(0, nrow = nr, ncol = k)
     R_chol_list <- vector("list", k)
@@ -203,6 +226,7 @@ em_multivariate_normal <- function(dep, indep_S_list, indep_nS_list,
 
     filt <- hamilton_filter_cpp(log_lik, P, init_prob = init_prob)
     ll <- filt$ll
+    eval_final <- FALSE
     if (!is.finite(ll)) break
 
     smooth <- kim_smoother_cpp(filt$filt_prob, filt$pred_prob, P)
@@ -352,6 +376,22 @@ em_multivariate_normal <- function(dep, indep_S_list, indep_nS_list,
         covMat[[j]] <- S_j
       }
     }
+    eval_final <- TRUE
+  }
+  }
+
+  if (eval_final) {
+    log_lik <- matrix(0, nrow = nr, ncol = k)
+    for (j in seq_len(k)) {
+      R_chol <- tryCatch(chol(covMat[[j]]), error = function(e) NULL)
+      if (is.null(R_chol)) {
+        log_lik[, j] <- -1e6
+      } else {
+        log_lik[, j] <- mvn_log_density_cpp(E_list[[j]], R_chol)
+      }
+    }
+    filt <- hamilton_filter_cpp(log_lik, P, init_prob = init_prob)
+    ll <- filt$ll
   }
 
   # Pack back to unconstrained theta
