@@ -17,7 +17,8 @@ ms_forecast_mv(
   tvtp_newdata = NULL,
   method = c("analytic", "simulate"),
   n_sim = 500L,
-  level = 0.95
+  level = 0.95,
+  init_prob = NULL
 )
 ```
 
@@ -61,6 +62,11 @@ ms_forecast_mv(
 - level:
 
   Confidence level for simulation intervals (default `0.95`).
+
+- init_prob:
+
+  Optional numeric vector of length `k` overriding the terminal filtered
+  state probabilities used as the forecast origin.
 
 ## Value
 

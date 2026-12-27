@@ -6,7 +6,7 @@ Multivariate Normal innovations.
 ## Usage
 
 ``` r
-ms_simulate_mv(nr, coeff, k = 2L, init_prob = "ergodic")
+ms_simulate_mv(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic")
 ```
 
 ## Arguments
@@ -25,6 +25,10 @@ ms_simulate_mv(nr, coeff, k = 2L, init_prob = "ergodic")
 - k:
 
   Integer number of regimes (`>= 2`).
+
+- dist:
+
+  Innovation distribution: `"Normal"` (default) or `"t"`.
 
 - init_prob:
 

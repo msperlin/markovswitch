@@ -67,7 +67,7 @@ Multivariate Normal innovations.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">ms_simulate_mv</span><span class="op">(</span><span class="va">nr</span>, <span class="va">coeff</span>, k <span class="op">=</span> <span class="fl">2L</span>, init_prob <span class="op">=</span> <span class="st">"ergodic"</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">ms_simulate_mv</span><span class="op">(</span><span class="va">nr</span>, <span class="va">coeff</span>, k <span class="op">=</span> <span class="fl">2L</span>, dist <span class="op">=</span> <span class="st">"Normal"</span>, init_prob <span class="op">=</span> <span class="st">"ergodic"</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -87,6 +87,10 @@ positive-definite <code>nEq x nEq</code> covariance matrices).</p></dd>
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
 <dd><p>Integer number of regimes (<code>&gt;= 2</code>).</p></dd>
+
+
+<dt id="arg-dist">dist<a class="anchor" aria-label="anchor" href="#arg-dist"></a></dt>
+<dd><p>Innovation distribution: <code>"Normal"</code> (default) or <code>"t"</code>.</p></dd>
 
 
 <dt id="arg-init-prob">init_prob<a class="anchor" aria-label="anchor" href="#arg-init-prob"></a></dt>

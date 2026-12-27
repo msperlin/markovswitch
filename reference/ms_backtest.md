@@ -147,7 +147,7 @@ print(bt)
 #> • Christoffersen Indep.: LR = 3.229, p = 0.0724
 #> • Christoffersen CC: LR = 4.468, p = 0.1071
 #> • McNeil-Frey ES: t = -1.04, p = 0.4075 (mean exc. resid = -0.1263)
-#> • Acerbi-Szekely Z2: Z2 = 3.1435 (0 = well-calibrated)
+#> • Acerbi-Szekely Z2: Z2 = -1.1435 (0 = well-calibrated)
 #> 
 #> ── Comparison vs. Single-Regime (k = 1, Normal) Benchmark ──
 #> 
