@@ -98,7 +98,7 @@ MS_Model(
 - distrib:
 
   Character scalar error distribution (`"Normal"`, `"t"`, `"GED"`,
-  `"sNormal"`, `"st"`, or `"sGED"`).
+  `"sNormal"`, `"st"`, `"sGED"`, or `"ALD"`).
 
 - vcov:
 
@@ -174,6 +174,10 @@ An S7 object of class `MS_Model`.
 
 [`ms_fit()`](https://msperlin.github.io/markovswitch/reference/ms_fit.md),
 [`ms_var_fit()`](https://msperlin.github.io/markovswitch/reference/ms_var_fit.md),
+[`ms_qr_fit()`](https://msperlin.github.io/markovswitch/reference/ms_qr_fit.md),
+[`ms_gas_fit()`](https://msperlin.github.io/markovswitch/reference/ms_gas_fit.md),
+[`ms_endog_fit()`](https://msperlin.github.io/markovswitch/reference/ms_endog_fit.md),
+[`ms_ddms_fit()`](https://msperlin.github.io/markovswitch/reference/ms_ddms_fit.md),
 [MS_Model-methods](https://msperlin.github.io/markovswitch/reference/MS_Model-methods.md),
 [MS_MV_Model](https://msperlin.github.io/markovswitch/reference/MS_MV_Model.md),
 [`ms_probs()`](https://msperlin.github.io/markovswitch/reference/ms_probs.md),

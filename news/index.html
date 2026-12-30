@@ -37,7 +37,7 @@
     <li><a class="dropdown-item" href="../articles/filtering-risk-and-visualization.html">Real-Time Filtering, Missing Data, Tail Risk &amp; Regime Visualization</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Advanced &amp; Case Studies</h6></li>
-    <li><a class="dropdown-item" href="../articles/advanced-models.html">Advanced Models: GED, Skewed Errors, TVTP, Constraints, Multivariate &amp; MS-VAR</a></li>
+    <li><a class="dropdown-item" href="../articles/advanced-models.html">Advanced Models: GED, Skewed Errors, TVTP, Multivariate, MS-VAR, MSQR, GAS, Endogenous &amp; DDMS</a></li>
     <li><a class="dropdown-item" href="../articles/literature-replications.html">Reproducing Results from the Literature</a></li>
     <li><a class="dropdown-item" href="../articles/benchmarks.html">Computational Performance &amp; Cross-Package Speed Benchmarks</a></li>
   </ul></li>
@@ -71,7 +71,18 @@
 <li>
 <strong>Impulse Responses, Variance Decompositions &amp; Stability</strong>: Ehrmann, Ellison &amp; Valla (2003) within-regime IRFs and Monte Carlo state-switching Generalized IRFs (<code><a href="../reference/ms_irf.html">ms_irf()</a></code>), Forecast Error Variance Decompositions (<code><a href="../reference/ms_fevd.html">ms_fevd()</a></code>) with both Cholesky and order-invariant Pesaran &amp; Shin (1998) generalized identification, and within-regime + global Mean-Square Stability diagnostics (<code><a href="../reference/ms_stability.html">ms_stability()</a></code>).</li>
 <li>
-<strong>Flexible Distributions, TVTP &amp; Constraints</strong>: Supports <code>"Normal"</code>, <code>"t"</code>, <code>"GED"</code>, and mean-zero Fernández–Steel skewed innovations (<code>"sNormal"</code>, <code>"st"</code>, <code>"sGED"</code>), Time-Varying Transition Probabilities (<code>tvtp</code> / <code>tvtp_indep</code>) for both univariate and multivariate models, optional non-switching variance (<code>switching_sigma = FALSE</code>) and tail parameters (<code>switching_dist = FALSE</code>), fixed-parameter constraints (<code>const_coeff</code>), and native <code>NA</code> handling in the Hamilton filter.</li>
+<strong>Flexible Distributions, TVTP &amp; Constraints</strong>: Supports <code>"Normal"</code>, <code>"t"</code>, <code>"GED"</code>, mean-zero Fernández–Steel skewed innovations (<code>"sNormal"</code>, <code>"st"</code>, <code>"sGED"</code>), and Asymmetric Laplace (<code>"ALD"</code>) quantile regression errors, Time-Varying Transition Probabilities (<code>tvtp</code> / <code>tvtp_indep</code>) for both univariate and multivariate models, optional non-switching variance (<code>switching_sigma = FALSE</code>) and tail parameters (<code>switching_dist = FALSE</code>), fixed-parameter constraints (<code>const_coeff</code>), and native <code>NA</code> handling in the Hamilton filter.</li>
+<li>
+<strong>Specialized Regime-Switching Models</strong>:
+<ul><li>
+<strong>Markov-Switching Quantile Regression (<code><a href="../reference/ms_qr_fit.html">ms_qr_fit()</a></code>)</strong>: Asymmetric Laplace Distribution (ALD) check-loss MLE at single or multiple quantile levels (<code>ms_qr_list</code>), with optional TVTP and <code>dist = "ALD"</code> simulation support in <code><a href="../reference/ms_simulate.html">ms_simulate()</a></code>.</li>
+<li>
+<strong>Score-Driven (GAS) TVTP (<code><a href="../reference/ms_gas_fit.html">ms_gas_fit()</a></code>)</strong>: Generalized Autoregressive Score time-varying transition probabilities driven by the predictive log-likelihood score (Bazzi, Blasques, Koopman &amp; Lucas, 2017) without external transition covariates.</li>
+<li>
+<strong>Endogenous Markov Switching (<code><a href="../reference/ms_endog_fit.html">ms_endog_fit()</a></code>, <code><a href="../reference/ms_simulate_endog.html">ms_simulate_endog()</a></code>)</strong>: 2-regime Kim, Piger &amp; Startz (2008) model with correlated observation and latent probit transition innovations (common or regime-switching <code>switching_rho = TRUE</code>).</li>
+<li>
+<strong>Duration-Dependent Markov Switching (<code><a href="../reference/ms_ddms_fit.html">ms_ddms_fit()</a></code>, <code><a href="../reference/ms_simulate_ddms.html">ms_simulate_ddms()</a></code>)</strong>: Durland &amp; McCurdy (1994) exact MLE over the expanded state-duration chain <span class="math inline">\((S_t, D_t)\)</span> with logistic duration hazards.</li>
+</ul></li>
 <li>
 <strong>Optimization &amp; Inference</strong>: Replaces the defunct <code>Rdonlp2</code> dependency with unconstrained reparameterization (<code>"BFGS"</code>, <code>"Nelder-Mead"</code>, <code>"nlminb"</code>), closed-form Baum–Welch EM (<code>"EM"</code>, <code>"EM-BFGS"</code>), exact analytical gradients via Fisher’s identity for univariate, skewed, and multivariate (<code>Normal</code> and <code>t</code>) models, multi-start optimization (<code>n_starts</code>, <code>parallel = TRUE</code>), and Delta-method Hessian, OPG/BHHH, and Huber–White QML sandwich standard errors.</li>
 </ul></div>
@@ -87,7 +98,7 @@
 <div class="section level3">
 <h3 id="performance--datasets-0-5-0">Performance &amp; Datasets<a class="anchor" aria-label="anchor" href="#performance--datasets-0-5-0"></a></h3>
 <ul><li>
-<strong>Pure-C Core</strong>: Hardened log-space Hamilton filter (dense and sparse <span class="math inline">\(O(k^{p+2})\)</span> MSM-AR, with ergodic initialization and full <span class="math inline">\(t = 1 \dots T\)</span> likelihood), backward Kim (1994) smoother, Viterbi decoder, univariate (symmetric &amp; mean-zero skewed) and multivariate (<code>Normal</code> &amp; <code>t</code>) log-densities, and Markov state simulator in pure C (<code>src/hamilton_filter.c</code>) with zero external C/C++ build dependencies.</li>
+<strong>Pure-C Core</strong>: Hardened log-space Hamilton filter (dense, sparse <span class="math inline">\(O(k^{p+2})\)</span> MSM-AR, score-driven GAS, KPS endogenous, and expanded-state DDMS, with ergodic initialization and full <span class="math inline">\(t = 1 \dots T\)</span> likelihood), backward Kim (1994) smoother (standard, TVTP, and DDMS), Viterbi decoder, univariate (symmetric, mean-zero skewed &amp; ALD) and multivariate (<code>Normal</code> &amp; <code>t</code>) log-densities, and Markov state simulator in pure C (<code>src/hamilton_filter.c</code>) with zero external C/C++ build dependencies.</li>
 <li>
 <strong>Bundled Datasets &amp; Documentation</strong>: Classic macro and finance datasets (<code>gnp_hamilton</code>, <code>fx_engel_hamilton</code>, <code>us_macro</code>, <code>sp500_monthly</code>), nine vignettes, reproducible benchmark runner (<code>tools/benchmarks.R</code>), <code>roxygen2</code> documentation, and a comprehensive <code>testthat</code> (edition 3) test suite.</li>
 </ul></div>

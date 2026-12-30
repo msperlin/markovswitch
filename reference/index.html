@@ -37,7 +37,7 @@
     <li><a class="dropdown-item" href="../articles/filtering-risk-and-visualization.html">Real-Time Filtering, Missing Data, Tail Risk &amp; Regime Visualization</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Advanced &amp; Case Studies</h6></li>
-    <li><a class="dropdown-item" href="../articles/advanced-models.html">Advanced Models: GED, Skewed Errors, TVTP, Constraints, Multivariate &amp; MS-VAR</a></li>
+    <li><a class="dropdown-item" href="../articles/advanced-models.html">Advanced Models: GED, Skewed Errors, TVTP, Multivariate, MS-VAR, MSQR, GAS, Endogenous &amp; DDMS</a></li>
     <li><a class="dropdown-item" href="../articles/literature-replications.html">Reproducing Results from the Literature</a></li>
     <li><a class="dropdown-item" href="../articles/benchmarks.html">Computational Performance &amp; Cross-Package Speed Benchmarks</a></li>
   </ul></li>
@@ -166,6 +166,43 @@
         </dt>
         <dd>Reorder Regimes of a Fitted Markov Switching Model</dd>
       </dl></div><div class="section level2">
+      <h2 id="specialized-regime-switching-models">Specialized Regime-Switching Models<a class="anchor" aria-label="anchor" href="#specialized-regime-switching-models"></a></h2>
+
+      <div class="section-desc"><p>Quantile regression (MSQR), score-driven (GAS) transitions, endogenous switching (KPS), and duration-dependent transitions (DDMS).</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="ms_qr_fit.html">ms_qr_fit()</a></code>
+
+        </dt>
+        <dd>Fit a Markov-Switching Quantile Regression Model (MSQR / Growth-at-Risk)</dd>
+
+        <dt>
+
+          <code><a href="ms_gas_fit.html">ms_gas_fit()</a></code>
+
+        </dt>
+        <dd>Fit a Score-Driven (GAS) Time-Varying Transition Probabilities Model</dd>
+
+        <dt>
+
+          <code><a href="ms_endog_fit.html">ms_endog_fit()</a></code>
+
+        </dt>
+        <dd>Fit an Endogenous 2-Regime Markov Switching Model (Kim, Piger &amp; Startz, 2008)</dd>
+
+        <dt>
+
+          <code><a href="ms_ddms_fit.html">ms_ddms_fit()</a></code>
+
+        </dt>
+        <dd>Fit a Duration-Dependent Markov Switching Model (Durland &amp; McCurdy, 1994)</dd>
+      </dl></div><div class="section level2">
       <h2 id="multivariate-ms-var-models">Multivariate &amp; MS-VAR Models<a class="anchor" aria-label="anchor" href="#multivariate-ms-var-models"></a></h2>
 
       <div class="section-desc"><p>Multivariate Markov switching regressions, autoregressive / VAR wrappers, impulse responses, and variance decompositions.</p></div>
@@ -242,7 +279,7 @@
       </dl></div><div class="section level2">
       <h2 id="simulation">Simulation<a class="anchor" aria-label="anchor" href="#simulation"></a></h2>
 
-      <div class="section-desc"><p>Univariate and multivariate Markov switching process simulation.</p></div>
+      <div class="section-desc"><p>Univariate, multivariate, endogenous, and duration-dependent Markov switching process simulation.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -255,6 +292,20 @@
 
         </dt>
         <dd>Simulate a Markov Switching Regression Process</dd>
+
+        <dt>
+
+          <code><a href="ms_simulate_endog.html">ms_simulate_endog()</a></code>
+
+        </dt>
+        <dd>Simulate an Endogenous 2-Regime Markov Switching Process</dd>
+
+        <dt>
+
+          <code><a href="ms_simulate_ddms.html">ms_simulate_ddms()</a></code>
+
+        </dt>
+        <dd>Simulate a Duration-Dependent Markov Switching Process</dd>
       </dl></div><div class="section level2">
       <h2 id="classes">Classes<a class="anchor" aria-label="anchor" href="#classes"></a></h2>
 

@@ -1,4 +1,4 @@
-# Advanced Models: GED, Skewed Errors, TVTP, Constraints, Multivariate & MS-VAR
+# Advanced Models: GED, Skewed Errors, TVTP, Multivariate, MS-VAR, MSQR, GAS, Endogenous & DDMS
 
 This vignette demonstrates advanced modeling features in `markovswitch`:
 homoskedastic regimes (`switching_sigma = FALSE`), the Generalized Error
@@ -7,8 +7,16 @@ Distribution (`"GED"`), Fernández–Steel skewed distributions
 (`tvtp = ~ ...`), constrained parameter estimation (`const_coeff`),
 multivariate Normal and Student-*t* MS regressions
 ([`ms_fit_mv()`](https://msperlin.github.io/markovswitch/reference/ms_fit_mv.md)),
-and MS-VAR
-([`ms_var_fit()`](https://msperlin.github.io/markovswitch/reference/ms_var_fit.md)).
+MS-VAR
+([`ms_var_fit()`](https://msperlin.github.io/markovswitch/reference/ms_var_fit.md)),
+Markov-Switching Quantile Regression
+([`ms_qr_fit()`](https://msperlin.github.io/markovswitch/reference/ms_qr_fit.md)),
+score-driven (GAS) transitions
+([`ms_gas_fit()`](https://msperlin.github.io/markovswitch/reference/ms_gas_fit.md)),
+endogenous switching
+([`ms_endog_fit()`](https://msperlin.github.io/markovswitch/reference/ms_endog_fit.md)),
+and duration-dependent transitions
+([`ms_ddms_fit()`](https://msperlin.github.io/markovswitch/reference/ms_ddms_fit.md)).
 
 ``` r
 
@@ -347,4 +355,278 @@ summary(fit_var)
 #> 
 #> • Regime 1: 32.21 periods
 #> • Regime 2: 27.34 periods
+```
+
+## 6. Markov-Switching Quantile Regression (`ms_qr_fit()`)
+
+[`ms_qr_fit()`](https://msperlin.github.io/markovswitch/reference/ms_qr_fit.md)
+estimates regime-switching conditional quantiles at one or more levels
+\\\tau \in (0, 1)\\ by maximum likelihood using the Asymmetric Laplace
+Distribution (ALD) check-loss likelihood. Passing a vector of `tau`
+values returns an `ms_qr_list` collection:
+
+``` r
+
+qr_fits <- ms_qr_fit(
+  ret ~ 1,
+  data = sp500_monthly[1:180, ],
+  tau = c(0.10, 0.50, 0.90),
+  k = 2,
+  sort_regimes = "sigma"
+)
+print(qr_fits)
+#> 
+#> ── Markov-Switching Quantile Regression Collection (<ms_qr_list>) ──────────────
+#>  tau k   logLik      AIC      BIC   RCM convergence
+#>  0.1 2 -494.970 1001.940 1021.098 41.23           0
+#>  0.5 2 -477.683  967.366  986.524 49.62           0
+#>  0.9 2 -491.684  995.367 1014.525 39.13           0
+
+# Inspect the 10% left-tail quantile model
+summary(qr_fits$tau_0.1)
+#> 
+#> ── Markov Switching Quantile Regression Summary (tau = 0.1) ────────────────────
+#> Call: `FUN(tau_i = X[[i]])`
+#> ✔ Optimization converged (code 0, optimizer = "BFGS", SE = "hessian")
+#> • Observations: 180 | Regimes: 2 | Distribution: "ALD" | Parameters: 6
+#> • Log-Likelihood: -494.9701 | AIC: 1001.9403 | BIC: 1021.098 | RCM: 41.23
+#> 
+#> ── Non-Switching Parameters ──
+#> 
+#> ℹ No non-switching parameters in this model.
+#> 
+#> ── Switching Parameters ──
+#> 
+#> Regime 1
+#> • Sigma: 0.2931 (SE = 0.0316)
+#> Regime 2
+#> • Sigma: 0.5697 (SE = 0.0785)
+#> (Intercept) (col 1)
+#> • Regime 1: -0.1270 (SE = 0.0287, p = 0.000)
+#> • Regime 2: -6.2292 (SE = 0.0358, p = 0.000)
+#> 
+#> ── Transition Probabilities Matrix ──
+#> 
+#>       From R1 From R2
+#> To R1  0.6183  0.6411
+#> To R2  0.3817  0.3589
+#> Standard errors of P:
+#>       From R1 From R2
+#> To R1  0.0769  0.0985
+#> To R2  0.0769  0.0985
+#> 
+#> ── Expected Regime Durations ──
+#> 
+#> • Regime 1: 2.62 periods
+#> • Regime 2: 1.56 periods
+```
+
+## 7. Score-Driven (GAS) Time-Varying Transitions (`ms_gas_fit()`)
+
+Unlike exogenous TVTP (`tvtp = ~ z`), the Generalized Autoregressive
+Score (GAS) model of Bazzi, Blasques, Koopman, and Lucas (2017) updates
+the transition log-odds endogenously from the score of the predictive
+log-likelihood—requiring no external transition covariates:
+
+``` r
+
+fit_gas <- ms_gas_fit(
+  ret ~ 1,
+  data = sp500_monthly[1:200, ],
+  k = 2,
+  sort_regimes = "sigma"
+)
+print(fit_gas)
+#> 
+#> ── Score-Driven (GAS) Markov Switching Model (<MS_Model>) ──────────────────────
+#> Call: `ms_gas_fit(formula = ret ~ 1, data = sp500_monthly[1:200, ], k = 2,
+#> sort_regimes = "sigma")`
+#> ✔ Converged (code 0, optimizer = "BFGS")
+#> • Observations: 200 | Regimes: 2 | Distribution: "Normal" | Parameters: 10
+#> • Log-Likelihood: -524.4992 | AIC: 1068.9984 | BIC: 1101.9816 | RCM: 53.88
+#> • Expected regime durations: R1 = 1.16, R2 = 1.96 periods
+#> Use `summary()` for parameter estimates, standard errors, and transition
+#> matrix.
+summary(fit_gas)
+#> 
+#> ── Score-Driven (GAS) Markov Switching Summary ─────────────────────────────────
+#> Call: `ms_gas_fit(formula = ret ~ 1, data = sp500_monthly[1:200, ], k = 2,
+#> sort_regimes = "sigma")`
+#> ✔ Optimization converged (code 0, optimizer = "BFGS", SE = "hessian")
+#> • Observations: 200 | Regimes: 2 | Distribution: "Normal" | Parameters: 10
+#> • Log-Likelihood: -524.4992 | AIC: 1068.9984 | BIC: 1101.9816 | RCM: 53.88
+#> 
+#> ── Non-Switching Parameters ──
+#> 
+#> ℹ No non-switching parameters in this model.
+#> 
+#> ── Switching Parameters ──
+#> 
+#> Regime 1
+#> • Sigma: 1.9663 (SE = 0.1775)
+#> Regime 2
+#> • Sigma: 3.9345 (SE = 0.2454)
+#> (Intercept) (col 1)
+#> • Regime 1: 1.5981 (SE = 0.1184, p = 0.000)
+#> • Regime 2: 0.2965 (SE = 0.3369, p = 0.380)
+#> 
+#> ── Time-Varying Transition Probabilities (Average P) ──
+#> 
+#>       From R1 From R2
+#> To R1   0.136  0.5102
+#> To R2   0.864  0.4898
+#> 
+#> ── Score-Driven (GAS) Transition Parameters ──
+#> 
+#> R1->R1
+#> • omega: 0.0006 (SE = 0.2375, p = 0.998)
+#> • A (score): 10.2338 (SE = 5.3668, p = 0.058)
+#> • B (persistence): 0.7243 (SE = 0.1194, p = 0.000)
+#> R2->R1
+#> • omega: 0.9626 (SE = NA)
+#> • A (score): 57.5726 (SE = NA)
+#> • B (persistence): 0.7263 (SE = 0.0530, p = 0.000)
+#> 
+#> ── Expected Regime Durations ──
+#> 
+#> • Regime 1: 1.16 periods
+#> • Regime 2: 1.96 periods
+```
+
+## 8. Endogenous Markov Switching (`ms_endog_fit()`)
+
+In the Kim, Piger, and Startz (2008) 2-regime endogenous switching
+model, the regression innovation \\\varepsilon_t\\ is correlated with
+the latent probit transition innovation \\\eta_t\\ (\\\rho =
+\mathrm{Corr}(\varepsilon_t, \eta_t)\\). When \\\rho = 0\\, the model
+collapses identically to standard exogenous Markov switching. Use
+[`ms_simulate_endog()`](https://msperlin.github.io/markovswitch/reference/ms_simulate_endog.md)
+to simulate and
+[`ms_endog_fit()`](https://msperlin.github.io/markovswitch/reference/ms_endog_fit.md)
+to estimate (with common `rho` or regime-switching
+`switching_rho = TRUE`):
+
+``` r
+
+set.seed(42)
+P_endog <- matrix(c(0.94, 0.06, 0.12, 0.88), nrow = 2)
+sim_endog <- ms_simulate_endog(
+  nr = 350,
+  mu = c(1.2, -1.2),
+  sigma = c(0.5, 1.2),
+  P = P_endog,
+  rho = -0.7
+)
+df_endog <- data.frame(y = as.numeric(sim_endog@dep))
+
+fit_endog <- ms_endog_fit(y ~ 1, data = df_endog, sort_regimes = "sigma")
+summary(fit_endog)
+#> 
+#> ── Endogenous Markov Switching Summary (Kim, Piger & Startz, 2008) ─────────────
+#> Call: `ms_endog_fit(formula = y ~ 1, data = df_endog, sort_regimes = "sigma")`
+#> ✔ Optimization converged (code 0, optimizer = "BFGS", SE = "hessian")
+#> • Observations: 350 | Regimes: 2 | Distribution: "Normal" | Parameters: 7
+#> • Log-Likelihood: -437.393 | AIC: 888.786 | BIC: 915.7915 | RCM: 1.35
+#> 
+#> ── Non-Switching Parameters ──
+#> 
+#> ℹ No non-switching parameters in this model.
+#> 
+#> ── Switching Parameters ──
+#> 
+#> Regime 1
+#> • Sigma: 0.5413 (SE = 0.0266)
+#> Regime 2
+#> • Sigma: 1.1848 (SE = 0.0807)
+#> (Intercept) (col 1)
+#> • Regime 1: 1.1689 (SE = 0.0378, p = 0.000)
+#> • Regime 2: -1.1013 (SE = 0.1233, p = 0.000)
+#> 
+#> ── Transition Probabilities Matrix ──
+#> 
+#>       From R1 From R2
+#> To R1  0.9389  0.1191
+#> To R2  0.0611  0.8809
+#> Standard errors of P:
+#>       From R1 From R2
+#> To R1  0.0152  0.0299
+#> To R2  0.0152  0.0299
+#> 
+#> ── Endogeneity Parameters (Corr(eps_t, eta_t)) ──
+#> 
+#> • rho (common): -0.6971 (SE = 0.0788, p = 0.000)
+#> 
+#> ── Expected Regime Durations ──
+#> 
+#> • Regime 1: 16.37 periods
+#> • Regime 2: 8.40 periods
+```
+
+## 9. Duration-Dependent Markov Switching (`ms_ddms_fit()`)
+
+In the Durland and McCurdy (1994) Duration-Dependent Markov Switching
+(DDMS) model, the probability of remaining in regime \\j\\ depends on
+how long the process has already spent in that regime (\\d = 1, \dots,
+D\_{\max}\\): \\p\_{jj}(d) = \Pr(S_t = j \mid S\_{t-1} = j, D\_{t-1} =
+d) = \frac{1}{1 + \exp(-(\gamma\_{0,j} + \gamma\_{1,j} d))}.\\ A
+negative \\\gamma\_{1,j}\\ captures positive duration dependence (older
+regimes are more likely to end), while \\\gamma\_{1,j} = 0\\ reduces to
+homogeneous Markov switching:
+
+``` r
+
+set.seed(123)
+sim_dd <- ms_simulate_ddms(
+  nr = 350,
+  mu = c(1.5, -1.5),
+  sigma = c(0.5, 1.0),
+  gamma0 = c(3.2, 2.5),
+  gamma1 = c(-0.30, -0.35),
+  max_dur = 15L
+)
+df_dd <- data.frame(y = as.numeric(sim_dd@dep))
+
+fit_dd <- ms_ddms_fit(y ~ 1, data = df_dd, k = 2, max_dur = 15L, sort_regimes = "sigma")
+summary(fit_dd)
+#> 
+#> ── Duration-Dependent Markov Switching Summary (D_max = 15) ────────────────────
+#> Call: `ms_ddms_fit(formula = y ~ 1, data = df_dd, k = 2, max_dur = 15L,
+#> sort_regimes = "sigma")`
+#> ✔ Optimization converged (code 0, optimizer = "BFGS", SE = "hessian")
+#> • Observations: 350 | Regimes: 2 | Distribution: "Normal" | Parameters: 8
+#> • Log-Likelihood: -540.5677 | AIC: 1097.1355 | BIC: 1127.9989 | RCM: 4.09
+#> 
+#> ── Non-Switching Parameters ──
+#> 
+#> ℹ No non-switching parameters in this model.
+#> 
+#> ── Switching Parameters ──
+#> 
+#> Regime 1
+#> • Sigma: 0.5205 (SE = 0.0306)
+#> Regime 2
+#> • Sigma: 1.0299 (SE = 0.0630)
+#> (Intercept) (col 1)
+#> • Regime 1: 1.4949 (SE = 0.0415, p = 0.000)
+#> • Regime 2: -1.3857 (SE = 0.0841, p = 0.000)
+#> 
+#> ── Transition Probabilities Matrix ──
+#> 
+#>       From R1 From R2
+#> To R1  0.7987  0.1982
+#> To R2  0.2013  0.8018
+#> 
+#> ── Duration-Dependence Parameters (logit p_jj(d) = gamma0 + gamma1 * d) ──
+#> 
+#> Regime 1
+#> • gamma0 (intercept): 2.2686 (SE = 0.4274, p = 0.000)
+#> • gamma1 (duration): -0.2123 (SE = 0.0796, p = 0.008)
+#> Regime 2
+#> • gamma0 (intercept): 2.5193 (SE = 0.4385, p = 0.000)
+#> • gamma1 (duration): -0.2685 (SE = 0.0832, p = 0.001)
+#> 
+#> ── Expected Regime Durations ──
+#> 
+#> • Regime 1: 4.97 periods
+#> • Regime 2: 5.05 periods
 ```

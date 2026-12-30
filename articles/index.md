@@ -20,9 +20,9 @@
 
 ### Advanced & Case Studies
 
-- [Advanced Models: GED, Skewed Errors, TVTP, Constraints, Multivariate
-  &
-  MS-VAR](https://msperlin.github.io/markovswitch/articles/advanced-models.md):
+- [Advanced Models: GED, Skewed Errors, TVTP, Multivariate, MS-VAR,
+  MSQR, GAS, Endogenous &
+  DDMS](https://msperlin.github.io/markovswitch/articles/advanced-models.md):
 - [Reproducing Results from the
   Literature](https://msperlin.github.io/markovswitch/articles/literature-replications.md):
 - [Computational Performance & Cross-Package Speed

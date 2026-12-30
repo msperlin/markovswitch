@@ -55,6 +55,8 @@ ms_simulate(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic")
   - `skew`: `1 x k` matrix or vector of skewness parameters (skewed
     distributions)
 
+  - `tau`: numeric scalar quantile level in `(0, 1)` (`dist = "ALD"`)
+
   For multivariate models (`nEq >= 2` equations):
 
   - `P`: `k x k` column-stochastic transition probability matrix
@@ -78,8 +80,8 @@ ms_simulate(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic")
 - dist:
 
   Error distribution for univariate simulation: `"Normal"`, `"t"`,
-  `"GED"`, `"sNormal"`, `"st"`, or `"sGED"`. Automatically inferred when
-  `coeff` is a fitted
+  `"GED"`, `"sNormal"`, `"st"`, `"sGED"`, or `"ALD"`. Automatically
+  inferred when `coeff` is a fitted
   [MS_Model](https://msperlin.github.io/markovswitch/reference/MS_Model.md).
 
 - init_prob:
@@ -92,6 +94,11 @@ ms_simulate(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic")
 
 An S7 object of class `MS_Simul` (univariate) or `MS_MV_Simul`
 (multivariate).
+
+## See also
+
+[`ms_simulate_endog()`](https://msperlin.github.io/markovswitch/reference/ms_simulate_endog.md),
+[`ms_simulate_ddms()`](https://msperlin.github.io/markovswitch/reference/ms_simulate_ddms.md)
 
 ## Examples
 

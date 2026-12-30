@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Advanced Models: GED, Skewed Errors, TVTP, Constraints, Multivariate &amp; MS-VAR • markovswitch</title>
+<title>Advanced Models: GED, Skewed Errors, TVTP, Multivariate, MS-VAR, MSQR, GAS, Endogenous &amp; DDMS • markovswitch</title>
 <!-- mathjax math --><script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js" integrity="sha256-MASABpB4tYktI2Oitl4t+78w/lyA+D7b/s9GEP0JOGI=" crossorigin="anonymous"></script><script>
   window.MathJax = {
     chtml: {
@@ -15,7 +15,7 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Advanced Models: GED, Skewed Errors, TVTP, Constraints, Multivariate &amp; MS-VAR">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Advanced Models: GED, Skewed Errors, TVTP, Multivariate, MS-VAR, MSQR, GAS, Endogenous &amp; DDMS">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -51,7 +51,7 @@
     <li><a class="dropdown-item" href="../articles/filtering-risk-and-visualization.html">Real-Time Filtering, Missing Data, Tail Risk &amp; Regime Visualization</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Advanced &amp; Case Studies</h6></li>
-    <li><a class="dropdown-item" href="../articles/advanced-models.html">Advanced Models: GED, Skewed Errors, TVTP, Constraints, Multivariate &amp; MS-VAR</a></li>
+    <li><a class="dropdown-item" href="../articles/advanced-models.html">Advanced Models: GED, Skewed Errors, TVTP, Multivariate, MS-VAR, MSQR, GAS, Endogenous &amp; DDMS</a></li>
     <li><a class="dropdown-item" href="../articles/literature-replications.html">Reproducing Results from the Literature</a></li>
     <li><a class="dropdown-item" href="../articles/benchmarks.html">Computational Performance &amp; Cross-Package Speed Benchmarks</a></li>
   </ul>
@@ -76,7 +76,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Advanced Models: GED, Skewed Errors, TVTP, Constraints, Multivariate &amp; MS-VAR</h1>
+      <h1>Advanced Models: GED, Skewed Errors, TVTP, Multivariate, MS-VAR, MSQR, GAS, Endogenous &amp; DDMS</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/msperlin/markovswitch/blob/main/vignettes/advanced-models.Rmd" class="external-link"><code>vignettes/advanced-models.Rmd</code></a></small>
@@ -93,7 +93,11 @@ Distribution (<code>"GED"</code>), Fernández–Steel skewed distributions
 Time-Varying Transition Probabilities (<code>tvtp = ~ ...</code>),
 constrained parameter estimation (<code>const_coeff</code>),
 multivariate Normal and Student-<em>t</em> MS regressions
-(<code><a href="../reference/ms_fit_mv.html">ms_fit_mv()</a></code>), and MS-VAR (<code><a href="../reference/ms_var_fit.html">ms_var_fit()</a></code>).</p>
+(<code><a href="../reference/ms_fit_mv.html">ms_fit_mv()</a></code>), MS-VAR (<code><a href="../reference/ms_var_fit.html">ms_var_fit()</a></code>),
+Markov-Switching Quantile Regression (<code><a href="../reference/ms_qr_fit.html">ms_qr_fit()</a></code>),
+score-driven (GAS) transitions (<code><a href="../reference/ms_gas_fit.html">ms_gas_fit()</a></code>), endogenous
+switching (<code><a href="../reference/ms_endog_fit.html">ms_endog_fit()</a></code>), and duration-dependent
+transitions (<code><a href="../reference/ms_ddms_fit.html">ms_ddms_fit()</a></code>).</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://msperlin.github.io/markovswitch/">markovswitch</a></span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
@@ -450,6 +454,275 @@ innovations—both powered by analytical gradients:</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 1: 32.21 periods</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 2: 27.34 periods</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="markov-switching-quantile-regression-ms_qr_fit">6. Markov-Switching Quantile Regression
+(<code>ms_qr_fit()</code>)<a class="anchor" aria-label="anchor" href="#markov-switching-quantile-regression-ms_qr_fit"></a>
+</h2>
+<p><code><a href="../reference/ms_qr_fit.html">ms_qr_fit()</a></code> estimates regime-switching conditional
+quantiles at one or more levels <span class="math inline">\(\tau \in (0,
+1)\)</span> by maximum likelihood using the Asymmetric Laplace
+Distribution (ALD) check-loss likelihood. Passing a vector of
+<code>tau</code> values returns an <code>ms_qr_list</code>
+collection:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">qr_fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ms_qr_fit.html">ms_qr_fit</a></span><span class="op">(</span></span>
+<span>  <span class="va">ret</span> <span class="op">~</span> <span class="fl">1</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">sp500_monthly</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">180</span>, <span class="op">]</span>,</span>
+<span>  tau <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.10</span>, <span class="fl">0.50</span>, <span class="fl">0.90</span><span class="op">)</span>,</span>
+<span>  k <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  sort_regimes <span class="op">=</span> <span class="st">"sigma"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">qr_fits</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Markov-Switching Quantile Regression Collection (</span><span style="color: #0000BB; font-weight: bold;">&lt;ms_qr_list&gt;</span><span style="font-weight: bold;">)</span> <span style="color: #00BBBB;">──────────────</span></span></span>
+<span><span class="co">#&gt;  tau k   logLik      AIC      BIC   RCM convergence</span></span>
+<span><span class="co">#&gt;  0.1 2 -494.970 1001.940 1021.098 41.23           0</span></span>
+<span><span class="co">#&gt;  0.5 2 -477.683  967.366  986.524 49.62           0</span></span>
+<span><span class="co">#&gt;  0.9 2 -491.684  995.367 1014.525 39.13           0</span></span>
+<span></span>
+<span><span class="co"># Inspect the 10% left-tail quantile model</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">qr_fits</span><span class="op">$</span><span class="va">tau_0.1</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Markov Switching Quantile Regression Summary (tau = 0.1)</span> <span style="color: #00BBBB;">────────────────────</span></span></span>
+<span><span class="co">#&gt; Call: `FUN(tau_i = X[[i]])`</span></span>
+<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Optimization converged (code <span style="color: #0000BB;">0</span>, optimizer = <span style="color: #0000BB;">"BFGS"</span>, SE = <span style="color: #0000BB;">"hessian"</span>)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Observations: <span style="color: #0000BB;">180</span> | Regimes: <span style="color: #0000BB;">2</span> | Distribution: <span style="color: #0000BB;">"ALD"</span> | Parameters: <span style="color: #0000BB;">6</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Log-Likelihood: <span style="color: #0000BB;">-494.9701</span> | AIC: <span style="color: #0000BB;">1001.9403</span> | BIC: <span style="color: #0000BB;">1021.098</span> | RCM: 41.23</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Non-Switching Parameters</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> No non-switching parameters in this model.</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Switching Parameters</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Regime 1</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Sigma: 0.2931 (SE = 0.0316)</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Regime 2</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Sigma: 0.5697 (SE = 0.0785)</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">(Intercept) (col 1)</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 1: -0.1270 (SE = 0.0287, p = 0.000)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 2: -6.2292 (SE = 0.0358, p = 0.000)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Transition Probabilities Matrix</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;       From R1 From R2</span></span>
+<span><span class="co">#&gt; To R1  0.6183  0.6411</span></span>
+<span><span class="co">#&gt; To R2  0.3817  0.3589</span></span>
+<span><span class="co">#&gt; <span style="font-style: italic;">Standard errors of P:</span></span></span>
+<span><span class="co">#&gt;       From R1 From R2</span></span>
+<span><span class="co">#&gt; To R1  0.0769  0.0985</span></span>
+<span><span class="co">#&gt; To R2  0.0769  0.0985</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Expected Regime Durations</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 1: 2.62 periods</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 2: 1.56 periods</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="score-driven-gas-time-varying-transitions-ms_gas_fit">7. Score-Driven (GAS) Time-Varying Transitions
+(<code>ms_gas_fit()</code>)<a class="anchor" aria-label="anchor" href="#score-driven-gas-time-varying-transitions-ms_gas_fit"></a>
+</h2>
+<p>Unlike exogenous TVTP (<code>tvtp = ~ z</code>), the Generalized
+Autoregressive Score (GAS) model of Bazzi, Blasques, Koopman, and Lucas
+(2017) updates the transition log-odds endogenously from the score of
+the predictive log-likelihood—requiring no external transition
+covariates:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_gas</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ms_gas_fit.html">ms_gas_fit</a></span><span class="op">(</span></span>
+<span>  <span class="va">ret</span> <span class="op">~</span> <span class="fl">1</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">sp500_monthly</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">200</span>, <span class="op">]</span>,</span>
+<span>  k <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>  sort_regimes <span class="op">=</span> <span class="st">"sigma"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">fit_gas</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Score-Driven (GAS) Markov Switching Model (</span><span style="color: #0000BB; font-weight: bold;">&lt;MS_Model&gt;</span><span style="font-weight: bold;">)</span> <span style="color: #00BBBB;">──────────────────────</span></span></span>
+<span><span class="co">#&gt; Call: `ms_gas_fit(formula = ret ~ 1, data = sp500_monthly[1:200, ], k = 2,</span></span>
+<span><span class="co">#&gt; sort_regimes = "sigma")`</span></span>
+<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Converged (code <span style="color: #0000BB;">0</span>, optimizer = <span style="color: #0000BB;">"BFGS"</span>)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Observations: <span style="color: #0000BB;">200</span> | Regimes: <span style="color: #0000BB;">2</span> | Distribution: <span style="color: #0000BB;">"Normal"</span> | Parameters: <span style="color: #0000BB;">10</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Log-Likelihood: <span style="color: #0000BB;">-524.4992</span> | AIC: <span style="color: #0000BB;">1068.9984</span> | BIC: <span style="color: #0000BB;">1101.9816</span> | RCM: <span style="color: #0000BB;">53.88</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Expected regime durations: R1 = 1.16, R2 = 1.96 periods</span></span>
+<span><span class="co">#&gt; <span style="font-style: italic;">Use `summary()` for parameter estimates, standard errors, and transition</span></span></span>
+<span><span class="co">#&gt; <span style="font-style: italic;">matrix.</span></span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_gas</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Score-Driven (GAS) Markov Switching Summary</span> <span style="color: #00BBBB;">─────────────────────────────────</span></span></span>
+<span><span class="co">#&gt; Call: `ms_gas_fit(formula = ret ~ 1, data = sp500_monthly[1:200, ], k = 2,</span></span>
+<span><span class="co">#&gt; sort_regimes = "sigma")`</span></span>
+<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Optimization converged (code <span style="color: #0000BB;">0</span>, optimizer = <span style="color: #0000BB;">"BFGS"</span>, SE = <span style="color: #0000BB;">"hessian"</span>)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Observations: <span style="color: #0000BB;">200</span> | Regimes: <span style="color: #0000BB;">2</span> | Distribution: <span style="color: #0000BB;">"Normal"</span> | Parameters: <span style="color: #0000BB;">10</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Log-Likelihood: <span style="color: #0000BB;">-524.4992</span> | AIC: <span style="color: #0000BB;">1068.9984</span> | BIC: <span style="color: #0000BB;">1101.9816</span> | RCM: 53.88</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Non-Switching Parameters</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> No non-switching parameters in this model.</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Switching Parameters</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Regime 1</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Sigma: 1.9663 (SE = 0.1775)</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Regime 2</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Sigma: 3.9345 (SE = 0.2454)</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">(Intercept) (col 1)</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 1: 1.5981 (SE = 0.1184, p = 0.000)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 2: 0.2965 (SE = 0.3369, p = 0.380)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Time-Varying Transition Probabilities (Average P)</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;       From R1 From R2</span></span>
+<span><span class="co">#&gt; To R1   0.136  0.5102</span></span>
+<span><span class="co">#&gt; To R2   0.864  0.4898</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Score-Driven (GAS) Transition Parameters</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">R1-&gt;R1</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> omega: 0.0006 (SE = 0.2375, p = 0.998)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> A (score): 10.2338 (SE = 5.3668, p = 0.058)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> B (persistence): 0.7243 (SE = 0.1194, p = 0.000)</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">R2-&gt;R1</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> omega: 0.9626 (SE = NA)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> A (score): 57.5726 (SE = NA)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> B (persistence): 0.7263 (SE = 0.0530, p = 0.000)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Expected Regime Durations</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 1: 1.16 periods</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 2: 1.96 periods</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="endogenous-markov-switching-ms_endog_fit">8. Endogenous Markov Switching (<code>ms_endog_fit()</code>)<a class="anchor" aria-label="anchor" href="#endogenous-markov-switching-ms_endog_fit"></a>
+</h2>
+<p>In the Kim, Piger, and Startz (2008) 2-regime endogenous switching
+model, the regression innovation <span class="math inline">\(\varepsilon_t\)</span> is correlated with the
+latent probit transition innovation <span class="math inline">\(\eta_t\)</span> (<span class="math inline">\(\rho
+= \mathrm{Corr}(\varepsilon_t, \eta_t)\)</span>). When <span class="math inline">\(\rho = 0\)</span>, the model collapses identically
+to standard exogenous Markov switching. Use
+<code><a href="../reference/ms_simulate_endog.html">ms_simulate_endog()</a></code> to simulate and
+<code><a href="../reference/ms_endog_fit.html">ms_endog_fit()</a></code> to estimate (with common <code>rho</code> or
+regime-switching <code>switching_rho = TRUE</code>):</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
+<span><span class="va">P_endog</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.94</span>, <span class="fl">0.06</span>, <span class="fl">0.12</span>, <span class="fl">0.88</span><span class="op">)</span>, nrow <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">sim_endog</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ms_simulate_endog.html">ms_simulate_endog</a></span><span class="op">(</span></span>
+<span>  nr <span class="op">=</span> <span class="fl">350</span>,</span>
+<span>  mu <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1.2</span>, <span class="op">-</span><span class="fl">1.2</span><span class="op">)</span>,</span>
+<span>  sigma <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">1.2</span><span class="op">)</span>,</span>
+<span>  P <span class="op">=</span> <span class="va">P_endog</span>,</span>
+<span>  rho <span class="op">=</span> <span class="op">-</span><span class="fl">0.7</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">df_endog</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">sim_endog</span><span class="op">@</span><span class="va">dep</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">fit_endog</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ms_endog_fit.html">ms_endog_fit</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="fl">1</span>, data <span class="op">=</span> <span class="va">df_endog</span>, sort_regimes <span class="op">=</span> <span class="st">"sigma"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_endog</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Endogenous Markov Switching Summary (Kim, Piger &amp; Startz, 2008)</span> <span style="color: #00BBBB;">─────────────</span></span></span>
+<span><span class="co">#&gt; Call: `ms_endog_fit(formula = y ~ 1, data = df_endog, sort_regimes = "sigma")`</span></span>
+<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Optimization converged (code <span style="color: #0000BB;">0</span>, optimizer = <span style="color: #0000BB;">"BFGS"</span>, SE = <span style="color: #0000BB;">"hessian"</span>)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Observations: <span style="color: #0000BB;">350</span> | Regimes: <span style="color: #0000BB;">2</span> | Distribution: <span style="color: #0000BB;">"Normal"</span> | Parameters: <span style="color: #0000BB;">7</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Log-Likelihood: <span style="color: #0000BB;">-437.393</span> | AIC: <span style="color: #0000BB;">888.786</span> | BIC: <span style="color: #0000BB;">915.7915</span> | RCM: 1.35</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Non-Switching Parameters</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> No non-switching parameters in this model.</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Switching Parameters</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Regime 1</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Sigma: 0.5413 (SE = 0.0266)</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Regime 2</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Sigma: 1.1848 (SE = 0.0807)</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">(Intercept) (col 1)</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 1: 1.1689 (SE = 0.0378, p = 0.000)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 2: -1.1013 (SE = 0.1233, p = 0.000)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Transition Probabilities Matrix</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;       From R1 From R2</span></span>
+<span><span class="co">#&gt; To R1  0.9389  0.1191</span></span>
+<span><span class="co">#&gt; To R2  0.0611  0.8809</span></span>
+<span><span class="co">#&gt; <span style="font-style: italic;">Standard errors of P:</span></span></span>
+<span><span class="co">#&gt;       From R1 From R2</span></span>
+<span><span class="co">#&gt; To R1  0.0152  0.0299</span></span>
+<span><span class="co">#&gt; To R2  0.0152  0.0299</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Endogeneity Parameters (Corr(eps_t, eta_t))</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> rho (common): -0.6971 (SE = 0.0788, p = 0.000)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Expected Regime Durations</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 1: 16.37 periods</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 2: 8.40 periods</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="duration-dependent-markov-switching-ms_ddms_fit">9. Duration-Dependent Markov Switching
+(<code>ms_ddms_fit()</code>)<a class="anchor" aria-label="anchor" href="#duration-dependent-markov-switching-ms_ddms_fit"></a>
+</h2>
+<p>In the Durland and McCurdy (1994) Duration-Dependent Markov Switching
+(DDMS) model, the probability of remaining in regime <span class="math inline">\(j\)</span> depends on how long the process has
+already spent in that regime (<span class="math inline">\(d = 1, \dots,
+D_{\max}\)</span>): <span class="math display">\[p_{jj}(d) = \Pr(S_t = j
+\mid S_{t-1} = j, D_{t-1} = d) = \frac{1}{1 + \exp(-(\gamma_{0,j} +
+\gamma_{1,j} d))}.\]</span> A negative <span class="math inline">\(\gamma_{1,j}\)</span> captures positive duration
+dependence (older regimes are more likely to end), while <span class="math inline">\(\gamma_{1,j} = 0\)</span> reduces to homogeneous
+Markov switching:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">123</span><span class="op">)</span></span>
+<span><span class="va">sim_dd</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ms_simulate_ddms.html">ms_simulate_ddms</a></span><span class="op">(</span></span>
+<span>  nr <span class="op">=</span> <span class="fl">350</span>,</span>
+<span>  mu <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1.5</span>, <span class="op">-</span><span class="fl">1.5</span><span class="op">)</span>,</span>
+<span>  sigma <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">1.0</span><span class="op">)</span>,</span>
+<span>  gamma0 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3.2</span>, <span class="fl">2.5</span><span class="op">)</span>,</span>
+<span>  gamma1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.30</span>, <span class="op">-</span><span class="fl">0.35</span><span class="op">)</span>,</span>
+<span>  max_dur <span class="op">=</span> <span class="fl">15L</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">df_dd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">sim_dd</span><span class="op">@</span><span class="va">dep</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">fit_dd</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ms_ddms_fit.html">ms_ddms_fit</a></span><span class="op">(</span><span class="va">y</span> <span class="op">~</span> <span class="fl">1</span>, data <span class="op">=</span> <span class="va">df_dd</span>, k <span class="op">=</span> <span class="fl">2</span>, max_dur <span class="op">=</span> <span class="fl">15L</span>, sort_regimes <span class="op">=</span> <span class="st">"sigma"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit_dd</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">──</span> <span style="font-weight: bold;">Duration-Dependent Markov Switching Summary (D_max = 15)</span> <span style="color: #00BBBB;">────────────────────</span></span></span>
+<span><span class="co">#&gt; Call: `ms_ddms_fit(formula = y ~ 1, data = df_dd, k = 2, max_dur = 15L,</span></span>
+<span><span class="co">#&gt; sort_regimes = "sigma")`</span></span>
+<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Optimization converged (code <span style="color: #0000BB;">0</span>, optimizer = <span style="color: #0000BB;">"BFGS"</span>, SE = <span style="color: #0000BB;">"hessian"</span>)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Observations: <span style="color: #0000BB;">350</span> | Regimes: <span style="color: #0000BB;">2</span> | Distribution: <span style="color: #0000BB;">"Normal"</span> | Parameters: <span style="color: #0000BB;">8</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Log-Likelihood: <span style="color: #0000BB;">-540.5677</span> | AIC: <span style="color: #0000BB;">1097.1355</span> | BIC: <span style="color: #0000BB;">1127.9989</span> | RCM: 4.09</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Non-Switching Parameters</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> No non-switching parameters in this model.</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Switching Parameters</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Regime 1</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Sigma: 0.5205 (SE = 0.0306)</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Regime 2</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Sigma: 1.0299 (SE = 0.0630)</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">(Intercept) (col 1)</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 1: 1.4949 (SE = 0.0415, p = 0.000)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 2: -1.3857 (SE = 0.0841, p = 0.000)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Transition Probabilities Matrix</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;       From R1 From R2</span></span>
+<span><span class="co">#&gt; To R1  0.7987  0.1982</span></span>
+<span><span class="co">#&gt; To R2  0.2013  0.8018</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Duration-Dependence Parameters (logit p_jj(d) = gamma0 + gamma1 * d)</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Regime 1</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> gamma0 (intercept): 2.2686 (SE = 0.4274, p = 0.000)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> gamma1 (duration): -0.2123 (SE = 0.0796, p = 0.008)</span></span>
+<span><span class="co">#&gt; <span style="font-weight: bold;">Regime 2</span></span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> gamma0 (intercept): 2.5193 (SE = 0.4385, p = 0.000)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> gamma1 (duration): -0.2685 (SE = 0.0832, p = 0.001)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; ── <span style="font-weight: bold;">Expected Regime Durations</span> ──</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 1: 4.97 periods</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">•</span> Regime 2: 5.05 periods</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

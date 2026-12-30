@@ -47,7 +47,7 @@ is supplied, or coeff is an MS_MV_Model."></head><body>
     <li><a class="dropdown-item" href="../articles/filtering-risk-and-visualization.html">Real-Time Filtering, Missing Data, Tail Risk &amp; Regime Visualization</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Advanced &amp; Case Studies</h6></li>
-    <li><a class="dropdown-item" href="../articles/advanced-models.html">Advanced Models: GED, Skewed Errors, TVTP, Constraints, Multivariate &amp; MS-VAR</a></li>
+    <li><a class="dropdown-item" href="../articles/advanced-models.html">Advanced Models: GED, Skewed Errors, TVTP, Multivariate, MS-VAR, MSQR, GAS, Endogenous &amp; DDMS</a></li>
     <li><a class="dropdown-item" href="../articles/literature-replications.html">Reproducing Results from the Literature</a></li>
     <li><a class="dropdown-item" href="../articles/benchmarks.html">Computational Performance &amp; Cross-Package Speed Benchmarks</a></li>
   </ul></li>
@@ -102,6 +102,7 @@ of non-switching coefficients (optional when all variables switch)</p></li>
 <li><p><code>v</code>: <code>1 x k</code> matrix or vector of degrees of freedom (<code>dist = "t"</code> / <code>"st"</code>)</p></li>
 <li><p><code>K</code>: <code>1 x k</code> matrix or vector of GED shape parameters (<code>dist = "GED"</code> / <code>"sGED"</code>)</p></li>
 <li><p><code>skew</code>: <code>1 x k</code> matrix or vector of skewness parameters (skewed distributions)</p></li>
+<li><p><code>tau</code>: numeric scalar quantile level in <code>(0, 1)</code> (<code>dist = "ALD"</code>)</p></li>
 </ul><p>For multivariate models (<code>nEq &gt;= 2</code> equations):</p><ul><li><p><code>P</code>: <code>k x k</code> column-stochastic transition probability matrix</p></li>
 <li><p><code>S</code>: list of <code>nEq</code> indicator vectors</p></li>
 <li><p><code>nS_param</code> (or <code>indep_nS</code>): list of <code>nEq</code> non-switching coefficient matrices</p></li>
@@ -117,8 +118,8 @@ of non-switching coefficients (optional when all variables switch)</p></li>
 
 <dt id="arg-dist">dist<a class="anchor" aria-label="anchor" href="#arg-dist"></a></dt>
 <dd><p>Error distribution for univariate simulation: <code>"Normal"</code>, <code>"t"</code>,
-<code>"GED"</code>, <code>"sNormal"</code>, <code>"st"</code>, or <code>"sGED"</code>. Automatically inferred when
-<code>coeff</code> is a fitted <a href="MS_Model.html">MS_Model</a>.</p></dd>
+<code>"GED"</code>, <code>"sNormal"</code>, <code>"st"</code>, <code>"sGED"</code>, or <code>"ALD"</code>. Automatically inferred
+when <code>coeff</code> is a fitted <a href="MS_Model.html">MS_Model</a>.</p></dd>
 
 
 <dt id="arg-init-prob">init_prob<a class="anchor" aria-label="anchor" href="#arg-init-prob"></a></dt>
@@ -131,6 +132,10 @@ a numeric probability vector of length <code>k</code>.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An S7 object of class <code>MS_Simul</code> (univariate) or <code>MS_MV_Simul</code>
 (multivariate).</p>
+    </div>
+    <div class="section level2">
+    <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
+    <div class="dont-index"><p><code><a href="ms_simulate_endog.html">ms_simulate_endog()</a></code>, <code><a href="ms_simulate_ddms.html">ms_simulate_ddms()</a></code></p></div>
     </div>
 
     <div class="section level2">

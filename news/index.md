@@ -75,12 +75,37 @@ broader econometric and time-series scope.
   Stability diagnostics
   ([`ms_stability()`](https://msperlin.github.io/markovswitch/reference/ms_stability.md)).
 - **Flexible Distributions, TVTP & Constraints**: Supports `"Normal"`,
-  `"t"`, `"GED"`, and mean-zero Fernández–Steel skewed innovations
-  (`"sNormal"`, `"st"`, `"sGED"`), Time-Varying Transition Probabilities
+  `"t"`, `"GED"`, mean-zero Fernández–Steel skewed innovations
+  (`"sNormal"`, `"st"`, `"sGED"`), and Asymmetric Laplace (`"ALD"`)
+  quantile regression errors, Time-Varying Transition Probabilities
   (`tvtp` / `tvtp_indep`) for both univariate and multivariate models,
   optional non-switching variance (`switching_sigma = FALSE`) and tail
   parameters (`switching_dist = FALSE`), fixed-parameter constraints
   (`const_coeff`), and native `NA` handling in the Hamilton filter.
+- **Specialized Regime-Switching Models**:
+  - **Markov-Switching Quantile Regression
+    ([`ms_qr_fit()`](https://msperlin.github.io/markovswitch/reference/ms_qr_fit.md))**:
+    Asymmetric Laplace Distribution (ALD) check-loss MLE at single or
+    multiple quantile levels (`ms_qr_list`), with optional TVTP and
+    `dist = "ALD"` simulation support in
+    [`ms_simulate()`](https://msperlin.github.io/markovswitch/reference/ms_simulate.md).
+  - **Score-Driven (GAS) TVTP
+    ([`ms_gas_fit()`](https://msperlin.github.io/markovswitch/reference/ms_gas_fit.md))**:
+    Generalized Autoregressive Score time-varying transition
+    probabilities driven by the predictive log-likelihood score (Bazzi,
+    Blasques, Koopman & Lucas, 2017) without external transition
+    covariates.
+  - **Endogenous Markov Switching
+    ([`ms_endog_fit()`](https://msperlin.github.io/markovswitch/reference/ms_endog_fit.md),
+    [`ms_simulate_endog()`](https://msperlin.github.io/markovswitch/reference/ms_simulate_endog.md))**:
+    2-regime Kim, Piger & Startz (2008) model with correlated
+    observation and latent probit transition innovations (common or
+    regime-switching `switching_rho = TRUE`).
+  - **Duration-Dependent Markov Switching
+    ([`ms_ddms_fit()`](https://msperlin.github.io/markovswitch/reference/ms_ddms_fit.md),
+    [`ms_simulate_ddms()`](https://msperlin.github.io/markovswitch/reference/ms_simulate_ddms.md))**:
+    Durland & McCurdy (1994) exact MLE over the expanded state-duration
+    chain \\(S_t, D_t)\\ with logistic duration hazards.
 - **Optimization & Inference**: Replaces the defunct `Rdonlp2`
   dependency with unconstrained reparameterization (`"BFGS"`,
   `"Nelder-Mead"`, `"nlminb"`), closed-form Baum–Welch EM (`"EM"`,
@@ -127,12 +152,14 @@ broader econometric and time-series scope.
 
 ### Performance & Datasets
 
-- **Pure-C Core**: Hardened log-space Hamilton filter (dense and sparse
-  \\O(k^{p+2})\\ MSM-AR, with ergodic initialization and full \\t = 1
-  \dots T\\ likelihood), backward Kim (1994) smoother, Viterbi decoder,
-  univariate (symmetric & mean-zero skewed) and multivariate (`Normal` &
-  `t`) log-densities, and Markov state simulator in pure C
-  (`src/hamilton_filter.c`) with zero external C/C++ build dependencies.
+- **Pure-C Core**: Hardened log-space Hamilton filter (dense, sparse
+  \\O(k^{p+2})\\ MSM-AR, score-driven GAS, KPS endogenous, and
+  expanded-state DDMS, with ergodic initialization and full \\t = 1
+  \dots T\\ likelihood), backward Kim (1994) smoother (standard, TVTP,
+  and DDMS), Viterbi decoder, univariate (symmetric, mean-zero skewed &
+  ALD) and multivariate (`Normal` & `t`) log-densities, and Markov state
+  simulator in pure C (`src/hamilton_filter.c`) with zero external C/C++
+  build dependencies.
 - **Bundled Datasets & Documentation**: Classic macro and finance
   datasets (`gnp_hamilton`, `fx_engel_hamilton`, `us_macro`,
   `sp500_monthly`), nine vignettes, reproducible benchmark runner

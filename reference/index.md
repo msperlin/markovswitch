@@ -40,6 +40,23 @@ decoding, PIT calibration, and specification tests.
 - [`ms_order_regimes()`](https://msperlin.github.io/markovswitch/reference/ms_order_regimes.md)
   : Reorder Regimes of a Fitted Markov Switching Model
 
+## Specialized Regime-Switching Models
+
+Quantile regression (MSQR), score-driven (GAS) transitions, endogenous
+switching (KPS), and duration-dependent transitions (DDMS).
+
+- [`ms_qr_fit()`](https://msperlin.github.io/markovswitch/reference/ms_qr_fit.md)
+  : Fit a Markov-Switching Quantile Regression Model (MSQR /
+  Growth-at-Risk)
+- [`ms_gas_fit()`](https://msperlin.github.io/markovswitch/reference/ms_gas_fit.md)
+  : Fit a Score-Driven (GAS) Time-Varying Transition Probabilities Model
+- [`ms_endog_fit()`](https://msperlin.github.io/markovswitch/reference/ms_endog_fit.md)
+  : Fit an Endogenous 2-Regime Markov Switching Model (Kim, Piger &
+  Startz, 2008)
+- [`ms_ddms_fit()`](https://msperlin.github.io/markovswitch/reference/ms_ddms_fit.md)
+  : Fit a Duration-Dependent Markov Switching Model (Durland & McCurdy,
+  1994)
+
 ## Multivariate & MS-VAR Models
 
 Multivariate Markov switching regressions, autoregressive / VAR
@@ -71,10 +88,15 @@ durations, and structured parameters.
 
 ## Simulation
 
-Univariate and multivariate Markov switching process simulation.
+Univariate, multivariate, endogenous, and duration-dependent Markov
+switching process simulation.
 
 - [`ms_simulate()`](https://msperlin.github.io/markovswitch/reference/ms_simulate.md)
   : Simulate a Markov Switching Regression Process
+- [`ms_simulate_endog()`](https://msperlin.github.io/markovswitch/reference/ms_simulate_endog.md)
+  : Simulate an Endogenous 2-Regime Markov Switching Process
+- [`ms_simulate_ddms()`](https://msperlin.github.io/markovswitch/reference/ms_simulate_ddms.md)
+  : Simulate a Duration-Dependent Markov Switching Process
 
 ## Classes
 

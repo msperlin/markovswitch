@@ -39,7 +39,7 @@ returned by ms_fit() or ms_var_fit(). Inherits from MS_BaseModel."></head><body>
     <li><a class="dropdown-item" href="../articles/filtering-risk-and-visualization.html">Real-Time Filtering, Missing Data, Tail Risk &amp; Regime Visualization</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Advanced &amp; Case Studies</h6></li>
-    <li><a class="dropdown-item" href="../articles/advanced-models.html">Advanced Models: GED, Skewed Errors, TVTP, Constraints, Multivariate &amp; MS-VAR</a></li>
+    <li><a class="dropdown-item" href="../articles/advanced-models.html">Advanced Models: GED, Skewed Errors, TVTP, Multivariate, MS-VAR, MSQR, GAS, Endogenous &amp; DDMS</a></li>
     <li><a class="dropdown-item" href="../articles/literature-replications.html">Reproducing Results from the Literature</a></li>
     <li><a class="dropdown-item" href="../articles/benchmarks.html">Computational Performance &amp; Cross-Package Speed Benchmarks</a></li>
   </ul></li>
@@ -156,7 +156,7 @@ deviations (including between-regime variance via the Law of Total Variance).</p
 
 <dt id="arg-distrib">distrib<a class="anchor" aria-label="anchor" href="#arg-distrib"></a></dt>
 <dd><p>Character scalar error distribution (<code>"Normal"</code>, <code>"t"</code>, <code>"GED"</code>,
-<code>"sNormal"</code>, <code>"st"</code>, or <code>"sGED"</code>).</p></dd>
+<code>"sNormal"</code>, <code>"st"</code>, <code>"sGED"</code>, or <code>"ALD"</code>).</p></dd>
 
 
 <dt id="arg-vcov">vcov<a class="anchor" aria-label="anchor" href="#arg-vcov"></a></dt>
@@ -227,7 +227,8 @@ or numeric time index) preserved for plotting and <code>augment()</code>.</p></d
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="ms_fit.html">ms_fit()</a></code>, <code><a href="ms_var_fit.html">ms_var_fit()</a></code>, <a href="MS_Model-methods.html">MS_Model-methods</a>, <a href="MS_MV_Model.html">MS_MV_Model</a>,
+    <div class="dont-index"><p><code><a href="ms_fit.html">ms_fit()</a></code>, <code><a href="ms_var_fit.html">ms_var_fit()</a></code>, <code><a href="ms_qr_fit.html">ms_qr_fit()</a></code>, <code><a href="ms_gas_fit.html">ms_gas_fit()</a></code>,
+<code><a href="ms_endog_fit.html">ms_endog_fit()</a></code>, <code><a href="ms_ddms_fit.html">ms_ddms_fit()</a></code>, <a href="MS_Model-methods.html">MS_Model-methods</a>, <a href="MS_MV_Model.html">MS_MV_Model</a>,
 <code><a href="ms_probs.html">ms_probs()</a></code>, <code><a href="ms_transition.html">ms_transition()</a></code>, <code><a href="ms_durations.html">ms_durations()</a></code>, <code><a href="ms_params.html">ms_params()</a></code></p></div>
     </div>
 

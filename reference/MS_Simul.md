@@ -53,7 +53,7 @@ MS_Simul(
 - distrib:
 
   Character scalar error distribution (`"Normal"`, `"t"`, `"GED"`,
-  `"sNormal"`, `"st"`, or `"sGED"`).
+  `"sNormal"`, `"st"`, `"sGED"`, or `"ALD"`).
 
 ## Value
 
@@ -62,6 +62,8 @@ An S7 object of class `MS_Simul`.
 ## See also
 
 [`ms_simulate()`](https://msperlin.github.io/markovswitch/reference/ms_simulate.md),
+[`ms_simulate_endog()`](https://msperlin.github.io/markovswitch/reference/ms_simulate_endog.md),
+[`ms_simulate_ddms()`](https://msperlin.github.io/markovswitch/reference/ms_simulate_ddms.md),
 [MS_Simul-methods](https://msperlin.github.io/markovswitch/reference/MS_Simul-methods.md),
 [MS_MV_Simul](https://msperlin.github.io/markovswitch/reference/MS_MV_Simul.md),
 [MS_Model](https://msperlin.github.io/markovswitch/reference/MS_Model.md)
