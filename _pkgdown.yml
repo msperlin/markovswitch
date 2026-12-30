@@ -38,6 +38,14 @@ reference:
       - ms_spec_tests
       - ms_order_regimes
 
+  - title: Specialized Regime-Switching Models
+    desc: Quantile regression (MSQR), score-driven (GAS) transitions, endogenous switching (KPS), and duration-dependent transitions (DDMS).
+    contents:
+      - ms_qr_fit
+      - ms_gas_fit
+      - ms_endog_fit
+      - ms_ddms_fit
+
   - title: Multivariate & MS-VAR Models
     desc: Multivariate Markov switching regressions, autoregressive / VAR wrappers, impulse responses, and variance decompositions.
     contents:
@@ -55,9 +63,11 @@ reference:
       - ms_params
 
   - title: Simulation
-    desc: Univariate and multivariate Markov switching process simulation.
+    desc: Univariate, multivariate, endogenous, and duration-dependent Markov switching process simulation.
     contents:
       - ms_simulate
+      - ms_simulate_endog
+      - ms_simulate_ddms
 
   - title: Classes
     desc: Validated S7 classes representing fitted models, summaries, and simulated Markov switching processes.

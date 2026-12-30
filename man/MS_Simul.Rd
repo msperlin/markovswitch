@@ -31,7 +31,7 @@ MS_Simul(
 \item{k}{Integer number of regimes (\verb{>= 2}).}
 
 \item{distrib}{Character scalar error distribution (\code{"Normal"}, \code{"t"}, \code{"GED"},
-\code{"sNormal"}, \code{"st"}, or \code{"sGED"}).}
+\code{"sNormal"}, \code{"st"}, \code{"sGED"}, or \code{"ALD"}).}
 }
 \value{
 An S7 object of class \code{MS_Simul}.
@@ -40,5 +40,6 @@ An S7 object of class \code{MS_Simul}.
 Represents the output of \code{\link[=ms_simulate]{ms_simulate()}} for univariate models.
 }
 \seealso{
-\code{\link[=ms_simulate]{ms_simulate()}}, \link{MS_Simul-methods}, \link{MS_MV_Simul}, \link{MS_Model}
+\code{\link[=ms_simulate]{ms_simulate()}}, \code{\link[=ms_simulate_endog]{ms_simulate_endog()}}, \code{\link[=ms_simulate_ddms]{ms_simulate_ddms()}},
+\link{MS_Simul-methods}, \link{MS_MV_Simul}, \link{MS_Model}
 }

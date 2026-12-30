@@ -69,7 +69,7 @@ MS_BaseModel <- S7::new_class(
 #' @param sizeModel List describing model dimensions (`n_nS`, `n_S`, `nr`,
 #'   `nIndep`, `S_S`, `S_nS`, `S`).
 #' @param distrib Character scalar error distribution (`"Normal"`, `"t"`, `"GED"`,
-#'   `"sNormal"`, `"st"`, or `"sGED"`).
+#'   `"sNormal"`, `"st"`, `"sGED"`, or `"ALD"`).
 #' @param dep Optional numeric matrix (`nr x 1`) of dependent observations.
 #' @param indep Optional numeric matrix (`nr x nIndep`) of independent variables.
 #' @param vcov Optional numeric variance-covariance matrix of free unconstrained
@@ -90,7 +90,8 @@ MS_BaseModel <- S7::new_class(
 #' @param call Optional matched function call preserved for `update()`.
 #'
 #' @return An S7 object of class `MS_Model`.
-#' @seealso [ms_fit()], [ms_var_fit()], [MS_Model-methods], [MS_MV_Model],
+#' @seealso [ms_fit()], [ms_var_fit()], [ms_qr_fit()], [ms_gas_fit()],
+#'   [ms_endog_fit()], [ms_ddms_fit()], [MS_Model-methods], [MS_MV_Model],
 #'   [ms_probs()], [ms_transition()], [ms_durations()], [ms_params()]
 #' @export
 MS_Model <- S7::new_class(
@@ -124,10 +125,11 @@ MS_Model <- S7::new_class(
 #' @param trueStates Numeric matrix (`nr x k`) of one-hot true regime indicators.
 #' @param k Integer number of regimes (`>= 2`).
 #' @param distrib Character scalar error distribution (`"Normal"`, `"t"`, `"GED"`,
-#'   `"sNormal"`, `"st"`, or `"sGED"`).
+#'   `"sNormal"`, `"st"`, `"sGED"`, or `"ALD"`).
 #'
 #' @return An S7 object of class `MS_Simul`.
-#' @seealso [ms_simulate()], [MS_Simul-methods], [MS_MV_Simul], [MS_Model]
+#' @seealso [ms_simulate()], [ms_simulate_endog()], [ms_simulate_ddms()],
+#'   [MS_Simul-methods], [MS_MV_Simul], [MS_Model]
 #' @export
 MS_Simul <- S7::new_class(
   "MS_Simul",

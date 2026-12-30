@@ -1,8 +1,8 @@
 # markovswitch
 
-`markovswitch` provides maximum likelihood and EM estimation, simulation, diagnostics, and forecasting for univariate, multivariate, and autoregressive (MS-AR / MS-VAR) Markov switching regression models in R.
+`markovswitch` provides maximum likelihood and EM estimation, simulation, diagnostics, and forecasting for univariate, multivariate, autoregressive (MS-AR / MS-VAR), quantile regression (MSQR), score-driven (GAS-TVTP), endogenous (KPS), and duration-dependent (DDMS) Markov switching regression models in R.
 
-`markovswitch` is a modernized port and successor of **`fMarkovSwitching`** (originally written by Marcelo Perlin as an R translation of the MATLAB [`MS_Regress`](https://www.mathworks.com/matlabcentral/fileexchange/15789) package). It rebuilds the package from the ground up with a snake-case `ms_*` API, S7 classes, a formula interface, pure-C Hamilton filtering (including a sparse exact MSM-AR filter), Kim smoothing, and Viterbi decoding, analytical gradients for univariate, skewed, and multivariate models, unconstrained optimization, multi-step density/risk forecasting, and `cli`-formatted diagnostics.
+`markovswitch` is a modernized port and successor of **`fMarkovSwitching`** (originally written by Marcelo Perlin as an R translation of the MATLAB [`MS_Regress`](https://www.mathworks.com/matlabcentral/fileexchange/15789) package). It rebuilds the package from the ground up with a snake-case `ms_*` API, S7 classes, a formula interface, pure-C Hamilton filtering (including sparse exact MSM-AR, GAS, endogenous, and duration-dependent filters), Kim smoothing, and Viterbi decoding, analytical gradients for univariate, skewed, and multivariate models, unconstrained optimization, multi-step density/risk forecasting, and `cli`-formatted diagnostics.
 
 **Documentation & pkgdown site:** <https://msperlin.github.io/markovswitch/>
 
@@ -74,18 +74,23 @@ By default (`switching = NULL`), **all** terms in `formula` and the error standa
 | Switching mean with constant variance (Hamilton 1989) | `ms_fit(y ~ 1, data = df, switching_sigma = FALSE, k = 2)` |
 | Heavy-tailed Student-*t* or GED innovations | `ms_fit(y ~ 1, data = df, k = 2, dist = "t")` (or `"GED"`) |
 | Time-varying transition probabilities (TVTP) | `ms_fit(y ~ 1, data = df, tvtp = ~ z1, k = 2)` |
+| Markov-switching quantile regression (MSQR) | `ms_qr_fit(y ~ x1, data = df, tau = c(0.1, 0.5, 0.9), k = 2)` |
+| Score-driven (GAS) transition probabilities | `ms_gas_fit(y ~ 1, data = df, k = 2)` |
+| Endogenous switching (Kim, Piger & Startz, 2008) | `ms_endog_fit(y ~ 1, data = df)` |
+| Duration-dependent transitions (Durland & McCurdy, 1994) | `ms_ddms_fit(y ~ 1, data = df, k = 2, max_dur = 20)` |
 
 ## Which Function Should I Use?
 
 | Task | Functions |
 |---|---|
-| **Estimate a model** | `ms_fit()` (formula), `ms_var_fit()` (MSI/MSM MS-AR & MS-VAR), `ms_fit_mv()` (multivariate) |
+| **Estimate a standard / MV / VAR model** | `ms_fit()` (univariate formula), `ms_var_fit()` (MSI/MSM MS-AR & MS-VAR), `ms_fit_mv()` (multivariate) |
+| **Estimate specialized MS models** | `ms_qr_fit()` (quantile regression / ALD), `ms_gas_fit()` (score-driven GAS-TVTP), `ms_endog_fit()` (KPS endogenous switching), `ms_ddms_fit()` (duration-dependent DDMS) |
 | **Select $k$ & distribution** | `ms_select()` (AIC, BIC, HQIC, ICL grid), `anova()` (model comparison) |
 | **Inspect & visualize** | `print()`, `summary()`, `coef()`, `confint()`, `vcov()`, `sigma()`, `formula()`, `terms()`, `update()`, `fitted()`, `residuals()`, `ms_probs()`, `ms_transition()`, `ms_durations()`, `ms_params()`, `plot()`, `ggplot2::autoplot()`, `generics::tidy()`, `generics::glance()`, `generics::augment()` |
 | **Diagnose, test & stability** | `ms_rcm()` (regime sharpness), `ms_pit()` (density calibration), `ms_spec_tests()` (autocorrelation/ARCH/Markov), `ms_lr_test()` (bootstrap LR test), `ms_stability()` (regime-wise & global mean-square stationarity), `ms_order_regimes()` |
 | **Decode & filter** | `ms_viterbi()` (most likely state sequence), `ms_filter()` (out-of-sample filtering on frozen parameters) |
 | **Forecast, IRF, FEVD & backtest** | `ms_forecast()` / `predict()` (univariate & multivariate mean, volatility, quantiles, VaR, ES), `ms_irf()` (regime-dependent & generalized IRFs, Cholesky & Pesaran–Shin), `ms_fevd()` (forecast error variance decompositions), `ms_score()` (LogS, CRPS, RMSE, MAE), `ms_backtest()` (rolling/expanding VaR/ES & DM/AG tests) |
-| **Simulate** | `ms_simulate()` (univariate & multivariate), `simulate()` (from fitted models) |
+| **Simulate** | `ms_simulate()` (univariate incl. `"ALD"` & multivariate), `ms_simulate_endog()` (KPS endogenous), `ms_simulate_ddms()` (duration-dependent), `simulate()` (from fitted models) |
 
 ## Key Concepts for New Users
 
@@ -103,7 +108,12 @@ By default (`switching = NULL`), **all** terms in `formula` and the error standa
 - **Modern S7 OOP, Clean Accessors & Tidy Ecosystem**: `MS_BaseModel`, `MS_Model`, `MS_Simul`, `MS_Model_Summary`, `MS_MV_Model`, and `MS_MV_Simul` S7 classes with property validation, clean accessors (`ms_probs()`, `ms_transition()`, `ms_durations()`, `ms_params()`), standard R generics (`print()`, `summary()`, `dim()`, `coef()`, `vcov()`, `confint()`, `nobs()`, `sigma()`, `formula()`, `terms()`, `update()`, `anova()`, `simulate()`, `fitted()`, `residuals()`, `logLik()`, `AIC()`, `BIC()`, `predict()`, `plot()`, `ggplot2::autoplot()` for models, forecasts, PITs, filters, IRFs, FEVDs, backtests, and selection grids), and `generics` methods (`tidy()`, `glance()`, `augment()`).
 - **Univariate, Multivariate, Sparse Exact MSM-AR & MS-VAR Models**: Fit univariate models with `ms_fit()`, multivariate Normal or Student-*t* systems with full/diagonal regime covariances and TVTP via `ms_fit_mv()`, Krolzig-style MSI/MSA MS-AR & MS-VAR systems and **sparse-C exact Hamilton (1989) MSM($k$)-AR($p$)** models via `ms_var_fit(..., type = "MSM")`, regime-wise and global mean-square stationarity checks via `ms_stability()`, and **regime-dependent & generalized IRFs (`ms_irf()`) and FEVDs (`ms_fevd()`)** with Cholesky and Pesaran–Shin generalized identification.
 - **Flexible Distributions, Analytical Gradients, TVTP, Constraints & Missing Data**: Supports `"Normal"`, `"t"`, `"GED"`, and mean-zero Fernández–Steel skewed innovations (`"sNormal"`, `"st"`, `"sGED"`), Time-Varying Transition Probabilities (`tvtp = ~ z1 + z2`) for both univariate and multivariate models, optional non-switching variance (`switching_sigma = FALSE`) and tail parameters (`switching_dist = FALSE`), fixed-parameter constraints (`const_coeff`), native `NA` handling in the Hamilton filter, **exact analytical gradients via Fisher's identity** for univariate, skewed, and multivariate (`Normal` & `t`) models, selectable optimizers (`"BFGS"`, `"Nelder-Mead"`, `"nlminb"`, `"EM"`, `"EM-BFGS"`), and Delta-method Hessian, OPG/BHHH, or Huber–White QML **sandwich** standard errors.
-- **C Acceleration**: Numerically stable log-space Hamilton filter (dense and sparse $O(k^{p+2})$ MSM-AR), backward Kim (1994) smoother, log-space **Viterbi decoder** (`ms_viterbi()`), TVTP filter/smoother, univariate (symmetric & skewed), MVN, and MV Student-*t* log-densities, and Markov state simulator implemented in pure C (`src/hamilton_filter.c`) with zero external build dependencies.
+- **Specialized Regime-Switching Models (MSQR, GAS-TVTP, KPS Endogenous & DDMS)**:
+  - **Markov-Switching Quantile Regression (`ms_qr_fit()`)**: Asymmetric Laplace Distribution (ALD) check-loss MLE for single or multiple quantiles (`ms_qr_list`), with optional TVTP and constraints.
+  - **Score-Driven TVTP (`ms_gas_fit()`)**: Generalized Autoregressive Score (GAS) time-varying transition probabilities driven endogenously by the predictive log-likelihood score (Bazzi, Blasques, Koopman & Lucas, 2017)—no external transition covariates required.
+  - **Endogenous Markov Switching (`ms_endog_fit()`, `ms_simulate_endog()`)**: 2-regime Kim, Piger & Startz (2008) model allowing correlation $\rho = \mathrm{Corr}(\varepsilon_t, \eta_t)$ between observation and latent probit transition innovations (common or regime-switching `switching_rho = TRUE`).
+  - **Duration-Dependent Markov Switching (`ms_ddms_fit()`, `ms_simulate_ddms()`)**: Durland & McCurdy (1994) exact MLE over the expanded state-duration chain $(S_t, D_t) \in \{1, \dots, k\} \times \{1, \dots, D_{\max}\}$ with logistic duration hazard $p_{jj}(d) = \operatorname{logit}^{-1}(\gamma_{0,j} + \gamma_{1,j} d)$.
+- **C Acceleration**: Numerically stable log-space Hamilton filter (dense, sparse $O(k^{p+2})$ MSM-AR, score-driven GAS, KPS endogenous, and expanded-state DDMS), backward Kim (1994) smoother (standard, TVTP, and DDMS), log-space **Viterbi decoder** (`ms_viterbi()`), univariate (symmetric, skewed & ALD), MVN, and MV Student-*t* log-densities, and Markov state simulator implemented in pure C (`src/hamilton_filter.c`) with zero external build dependencies.
 - **Model Selection & Diagnostics**: Automated model selection grids (`ms_select()`) ranking `k = 1:K` and distributions by AIC, BIC, HQIC, and **ICL** (Integrated Completed Likelihood); Ang & Bekaert's (2002) Regime Classification Measure (`ms_rcm()`); parametric bootstrap Likelihood Ratio Test (`ms_lr_test()`); 1-step-ahead **PIT density calibration** (`ms_pit()`); Hamilton (1996) & Ljung–Box **specification tests** (`ms_spec_tests()`); regime ordering (`ms_order_regimes()`); and optional parallel multi-start estimation (`n_starts`, `parallel = TRUE`).
 - **Real-Time Filtering, Tail Risk & Out-of-Sample Backtesting**: Out-of-sample filtering on frozen parameters via `ms_filter()`; 1-step and *h*-step ahead conditional mean, Law-of-Total-Variance volatility/covariance, regime probabilities, **predictive mixture quantiles**, **Value-at-Risk (VaR)**, and **Expected Shortfall (ES)** via `ms_forecast()`; out-of-sample **Log Predictive Score & CRPS** via `ms_score()`; rolling/expanding-window backtesting with Kupiec, Christoffersen, Diebold–Mariano & Amisano–Giacomini tests via `ms_backtest()`; and automatic `Date`/`ts`/`xts` time-index preservation with NBER-style recession/regime shading (`autoplot(fit, type = "regimes")`).
 
@@ -235,8 +245,10 @@ for (k in c(2L, 3L, 4L)) {
 | General MS regression (switching & non-switching $X$) | **Yes** (formula & matrix) | Yes (`lm`/`glm`) | No (volatility focus) | Yes (GLM responses) | AR focus |
 | Multivariate MS regression & MS-VAR | **Yes** (`ms_fit_mv`, `ms_var_fit`, `ms_irf`) | No | No (univariate) | Yes (independent/MVN) | Yes (MS-AR) |
 | Exact Hamilton (1989) MSM($k$)-AR($p$) | **Yes** (`type = "MSM"`) | No | No | No | No |
-| Error distributions | **Normal, *t*, GED + skewed (`sNormal`, `st`, `sGED`), MV-*t*** | Normal, GLM | Normal, *t*, GED, skewed | GLM families | Normal |
-| Time-varying transition probabilities (TVTP) | **Yes** (univariate & multivariate) | No | No | Yes (`transition = ~ z`) | Yes (non-homog.) |
+| Error distributions | **Normal, *t*, GED, skewed (`sNormal`, `st`, `sGED`), ALD (quantile), MV-*t*** | Normal, GLM | Normal, *t*, GED, skewed | GLM families | Normal |
+| Time-varying transition probabilities (TVTP) | **Yes** (exogenous & score-driven GAS, univariate & MV) | No | No | Yes (`transition = ~ z`) | Yes (non-homog.) |
+| Markov-switching quantile regression (MSQR) | **Yes** (`ms_qr_fit`) | No | No | No | No |
+| Endogenous switching (KPS) & duration dependence (DDMS) | **Yes** (`ms_endog_fit`, `ms_ddms_fit`) | No | No | No | No |
 | Regime-dependent & generalized IRFs | **Yes** (`ms_irf`) | No | No | No | No |
 | Rolling/expanding VaR/ES backtesting & DM/AG tests | **Yes** (`ms_backtest`) | No | Backtest | No | No |
 | Analytical gradients (Fisher's identity) | **Yes** (C + exact ergodic adj.) | No | No | Yes (EM) | No |
@@ -276,7 +288,7 @@ where:
 - $S_t \in \{1, \dots, k\}$ is the unobserved regime at time $t$,
 - $\sigma_{S_t}$ is the regime-dependent error scale / standard deviation (which switches across regimes by default, or can be held constant via `switching_sigma = FALSE`),
 - $\beta_{i, S_t}$ is the coefficient on explanatory variable $i$ in regime $S_t$,
-- $\varepsilon_t$ is a zero-mean innovation following a Normal (`"Normal"`), Student-*t* (`"t"`, with scale $\sigma_{S_t}$ and degrees of freedom $v_{S_t}$), or Generalized Error Distribution (`"GED"`, with scale $\sigma_{S_t}$ and shape $K_{S_t}$).
+- $\varepsilon_t$ is a zero-mean innovation following a Normal (`"Normal"`), Student-*t* (`"t"`, with scale $\sigma_{S_t}$ and degrees of freedom $v_{S_t}$), Generalized Error Distribution (`"GED"`, with scale $\sigma_{S_t}$ and shape $K_{S_t}$), their Fernández–Steel skewed counterparts (`"sNormal"`, `"st"`, `"sGED"`), or an Asymmetric Laplace Distribution (`"ALD"`, via `ms_qr_fit()` for quantile level $\tau \in (0, 1)$).
 
 ### Transition Matrix & Expected Regime Durations
 
@@ -302,7 +314,7 @@ For fuller walkthroughs, see the [package website](https://msperlin.github.io/ma
 - `vignette("simulation-and-regimes", package = "markovswitch")` — Simulating and recovering multi-regime processes
 - `vignette("diagnostics-and-selection", package = "markovswitch")` — Model selection (`ms_select`), PIT, specification tests & Viterbi
 - `vignette("filtering-risk-and-visualization", package = "markovswitch")` — Out-of-sample filtering, NAs, VaR/ES & regime shading
-- `vignette("advanced-models", package = "markovswitch")` — GED, constraints, TVTP, multivariate MS & MS-VAR
+- `vignette("advanced-models", package = "markovswitch")` — GED, skewed errors, constraints, TVTP, multivariate MS, MS-VAR, MSQR, GAS-TVTP, KPS endogenous & DDMS
 - `vignette("literature-replications", package = "markovswitch")` — Six classic macro & finance replications
 - `vignette("benchmarks", package = "markovswitch")` — Computational performance & cross-package speed benchmarks
 
@@ -317,6 +329,9 @@ If numerical optimization has difficulty converging on your dataset:
 ## References
 
 - Alexander, C. (2008). *Market Risk Analysis: Practical Financial Econometrics*. Wiley.
+- Bazzi, M., Blasques, F., Koopman, S. J., & Lucas, A. (2017). Time-Varying Transition Probabilities for Markov Regime Switching Models. *Journal of Time Series Analysis*, 38(3), 458–478.
+- Durland, J. M., & McCurdy, T. H. (1994). Duration-Dependent Transitions in a Markov Model of U.S. GNP Growth. *Journal of Business & Economic Statistics*, 12(3), 279–288.
 - Hamilton, J. D. (1994). *Time Series Analysis*. Princeton University Press.
 - Hamilton, J. D. (2005). Regime Switching Models. In *Palgrave Dictionary of Economics*.
 - Kim, C. J., & Nelson, C. R. (1999). *State-Space Models with Regime Switching: Classical and Gibbs-Sampling Approaches with Applications*. MIT Press.
+- Kim, C. J., Piger, J., & Startz, R. (2008). Estimation of Markov Regime-Switching Regression Models with Endogenous Switching. *Journal of Econometrics*, 143(2), 263–273.

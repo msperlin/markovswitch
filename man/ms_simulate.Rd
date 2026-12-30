@@ -22,6 +22,7 @@ of non-switching coefficients (optional when all variables switch)
 \item \code{v}: \verb{1 x k} matrix or vector of degrees of freedom (\code{dist = "t"} / \code{"st"})
 \item \code{K}: \verb{1 x k} matrix or vector of GED shape parameters (\code{dist = "GED"} / \code{"sGED"})
 \item \code{skew}: \verb{1 x k} matrix or vector of skewness parameters (skewed distributions)
+\item \code{tau}: numeric scalar quantile level in \verb{(0, 1)} (\code{dist = "ALD"})
 }
 
 For multivariate models (\code{nEq >= 2} equations):
@@ -37,8 +38,8 @@ For multivariate models (\code{nEq >= 2} equations):
 \code{coeff} is a fitted model object.}
 
 \item{dist}{Error distribution for univariate simulation: \code{"Normal"}, \code{"t"},
-\code{"GED"}, \code{"sNormal"}, \code{"st"}, or \code{"sGED"}. Automatically inferred when
-\code{coeff} is a fitted \link{MS_Model}.}
+\code{"GED"}, \code{"sNormal"}, \code{"st"}, \code{"sGED"}, or \code{"ALD"}. Automatically inferred
+when \code{coeff} is a fitted \link{MS_Model}.}
 
 \item{init_prob}{Initial state distribution: \code{"ergodic"} (default, stationary
 distribution of \code{P}), \code{"uniform"}, \code{"first"} (always start in regime 1), or
@@ -68,4 +69,7 @@ coeff <- list(
 )
 sim <- ms_simulate(nr = 200, coeff = coeff, k = 2, dist = "Normal")
 print(sim)
+}
+\seealso{
+\code{\link[=ms_simulate_endog]{ms_simulate_endog()}}, \code{\link[=ms_simulate_ddms]{ms_simulate_ddms()}}
 }

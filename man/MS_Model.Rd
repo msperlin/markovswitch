@@ -64,7 +64,7 @@ deviations (including between-regime variance via the Law of Total Variance).}
 \code{nIndep}, \code{S_S}, \code{S_nS}, \code{S}).}
 
 \item{distrib}{Character scalar error distribution (\code{"Normal"}, \code{"t"}, \code{"GED"},
-\code{"sNormal"}, \code{"st"}, or \code{"sGED"}).}
+\code{"sNormal"}, \code{"st"}, \code{"sGED"}, or \code{"ALD"}).}
 
 \item{vcov}{Optional numeric variance-covariance matrix of free unconstrained
 parameters.}
@@ -108,6 +108,7 @@ Represents a fitted univariate Markov switching regression or MS-AR model
 returned by \code{\link[=ms_fit]{ms_fit()}} or \code{\link[=ms_var_fit]{ms_var_fit()}}. Inherits from \code{MS_BaseModel}.
 }
 \seealso{
-\code{\link[=ms_fit]{ms_fit()}}, \code{\link[=ms_var_fit]{ms_var_fit()}}, \link{MS_Model-methods}, \link{MS_MV_Model},
+\code{\link[=ms_fit]{ms_fit()}}, \code{\link[=ms_var_fit]{ms_var_fit()}}, \code{\link[=ms_qr_fit]{ms_qr_fit()}}, \code{\link[=ms_gas_fit]{ms_gas_fit()}},
+\code{\link[=ms_endog_fit]{ms_endog_fit()}}, \code{\link[=ms_ddms_fit]{ms_ddms_fit()}}, \link{MS_Model-methods}, \link{MS_MV_Model},
 \code{\link[=ms_probs]{ms_probs()}}, \code{\link[=ms_transition]{ms_transition()}}, \code{\link[=ms_durations]{ms_durations()}}, \code{\link[=ms_params]{ms_params()}}
 }

@@ -113,6 +113,7 @@ normalize_sim_coeff_uni <- function(coeff, k, dist) {
 #'   - `v`: `1 x k` matrix or vector of degrees of freedom (`dist = "t"` / `"st"`)
 #'   - `K`: `1 x k` matrix or vector of GED shape parameters (`dist = "GED"` / `"sGED"`)
 #'   - `skew`: `1 x k` matrix or vector of skewness parameters (skewed distributions)
+#'   - `tau`: numeric scalar quantile level in `(0, 1)` (`dist = "ALD"`)
 #'
 #'   For multivariate models (`nEq >= 2` equations):
 #'   - `P`: `k x k` column-stochastic transition probability matrix
@@ -123,14 +124,15 @@ normalize_sim_coeff_uni <- function(coeff, k, dist) {
 #' @param k Integer number of regimes (`>= 2`). Automatically inferred when
 #'   `coeff` is a fitted model object.
 #' @param dist Error distribution for univariate simulation: `"Normal"`, `"t"`,
-#'   `"GED"`, `"sNormal"`, `"st"`, or `"sGED"`. Automatically inferred when
-#'   `coeff` is a fitted [MS_Model].
+#'   `"GED"`, `"sNormal"`, `"st"`, `"sGED"`, or `"ALD"`. Automatically inferred
+#'   when `coeff` is a fitted [MS_Model].
 #' @param init_prob Initial state distribution: `"ergodic"` (default, stationary
 #'   distribution of `P`), `"uniform"`, `"first"` (always start in regime 1), or
 #'   a numeric probability vector of length `k`.
 #'
 #' @return An S7 object of class `MS_Simul` (univariate) or `MS_MV_Simul`
 #'   (multivariate).
+#' @seealso [ms_simulate_endog()], [ms_simulate_ddms()]
 #' @export
 #' @examples
 #' set.seed(123)
