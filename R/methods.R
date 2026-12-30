@@ -809,6 +809,14 @@ S7::method(.ext_print, MS_Model) <- function(x, ...) {
   title_str <- if (isTRUE(x@sizeModel$is_var)) {
     ar_type <- if (!is.null(x@sizeModel$ar_type)) x@sizeModel$ar_type else "MSI"
     sprintf("Markov Switching %s-AR(%d) Model", ar_type, x@sizeModel$n_lag)
+  } else if (isTRUE(x@sizeModel$is_qr)) {
+    sprintf("Markov Switching Quantile Regression (tau = %g)", x@sizeModel$tau)
+  } else if (isTRUE(x@sizeModel$has_gas)) {
+    "Score-Driven (GAS) Markov Switching Model"
+  } else if (isTRUE(x@sizeModel$is_endogenous)) {
+    "Endogenous Markov Switching Model (KPS)"
+  } else if (isTRUE(x@sizeModel$is_ddms)) {
+    sprintf("Duration-Dependent Markov Switching Model (D_max = %d)", x@sizeModel$max_dur)
   } else {
     "Markov Switching Regression Model"
   }
@@ -1021,8 +1029,20 @@ S7::method(.ext_print, MS_Model_Summary) <- function(x, ...) {
   bdist <- base_sym_dist(distrib)
   has_skew <- is_skew_dist(distrib)
 
+  sum_title <- if (isTRUE(x@sizeModel$is_qr)) {
+    sprintf("Markov Switching Quantile Regression Summary (tau = %g)", x@sizeModel$tau)
+  } else if (isTRUE(x@sizeModel$has_gas)) {
+    "Score-Driven (GAS) Markov Switching Summary"
+  } else if (isTRUE(x@sizeModel$is_endogenous)) {
+    "Endogenous Markov Switching Summary (Kim, Piger & Startz, 2008)"
+  } else if (isTRUE(x@sizeModel$is_ddms)) {
+    sprintf("Duration-Dependent Markov Switching Summary (D_max = %d)", x@sizeModel$max_dur)
+  } else {
+    "Markov Switching Regression Summary"
+  }
+
   lines <- cli::cli_fmt({
-    cli::cli_h1("Markov Switching Regression Summary")
+    cli::cli_h1("{sum_title}")
     if (!is.null(x@call)) {
       cli::cli_text("Call: {.code {deparse1(x@call)}}")
     }
@@ -1105,6 +1125,48 @@ S7::method(.ext_print, MS_Model_Summary) <- function(x, ...) {
       for (nm in names(Coeff$tvtp)) {
         cli::cli_text("{.strong {nm}}")
         cli::cli_verbatim(utils::capture.output(print(round(Coeff$tvtp[[nm]], 4))))
+      }
+    }
+
+    if (isTRUE(x@sizeModel$has_gas) && !is.null(Coeff$gas)) {
+      cli::cli_h2("Score-Driven (GAS) Transition Parameters")
+      g_nms <- names(Coeff$gas$omega)
+      for (idx in seq_along(g_nms)) {
+        nm <- g_nms[idx]
+        se_o <- if (has_se && !is.null(Coeff_Std$gas)) Coeff_Std$gas$omega[idx] else NA_real_
+        se_a <- if (has_se && !is.null(Coeff_Std$gas)) Coeff_Std$gas$A[idx] else NA_real_
+        se_b <- if (has_se && !is.null(Coeff_Std$gas)) Coeff_Std$gas$B[idx] else NA_real_
+        cli::cli_text("{.strong {nm}}")
+        cli::cli_bullets(c(
+          "*" = sprintf("omega: %s", fmt_est(Coeff$gas$omega[idx], se_o)),
+          "*" = sprintf("A (score): %s", fmt_est(Coeff$gas$A[idx], se_a)),
+          "*" = sprintf("B (persistence): %s", fmt_est(Coeff$gas$B[idx], se_b))
+        ))
+      }
+    }
+
+    if (isTRUE(x@sizeModel$is_endogenous) && !is.null(Coeff$rho)) {
+      cli::cli_h2("Endogeneity Parameters (Corr(eps_t, eta_t))")
+      rho_v <- as.numeric(Coeff$rho)
+      rho_se <- if (has_se && !is.null(Coeff_Std$rho)) as.numeric(Coeff_Std$rho) else rep(NA_real_, length(rho_v))
+      r_items <- vapply(seq_along(rho_v), function(idx) {
+        lbl <- if (length(rho_v) == 1L) "rho (common)" else sprintf("rho (Regime %d)", idx)
+        sprintf("%s: %s", lbl, fmt_est(rho_v[idx], rho_se[idx]))
+      }, character(1))
+      names(r_items) <- rep("*", length(r_items))
+      cli::cli_bullets(r_items)
+    }
+
+    if (isTRUE(x@sizeModel$is_ddms) && !is.null(Coeff$ddms)) {
+      cli::cli_h2("Duration-Dependence Parameters (logit p_jj(d) = gamma0 + gamma1 * d)")
+      for (j in seq_len(k)) {
+        se0 <- if (has_se && !is.null(Coeff_Std$ddms)) Coeff_Std$ddms$gamma0[j] else NA_real_
+        se1 <- if (has_se && !is.null(Coeff_Std$ddms)) Coeff_Std$ddms$gamma1[j] else NA_real_
+        cli::cli_text("{.strong Regime {j}}")
+        cli::cli_bullets(c(
+          "*" = sprintf("gamma0 (intercept): %s", fmt_est(Coeff$ddms$gamma0[j], se0)),
+          "*" = sprintf("gamma1 (duration):  %s", fmt_est(Coeff$ddms$gamma1[j], se1))
+        ))
       }
     }
 

@@ -182,7 +182,7 @@ viterbi_tvtp_cpp <- function(log_lik, P_arr, init_prob = NULL) {
 univariate_log_densities_cpp <- function(dep, cond_mean, sigma, dist_param, dist,
                                          skew = NULL) {
   base_dist <- sub("^s", "", dist)
-  dcode <- switch(base_dist, Normal = 0L, t = 1L, GED = 2L, 0L)
+  dcode <- switch(base_dist, Normal = 0L, t = 1L, GED = 2L, ALD = 3L, 0L)
   if (is.null(skew)) {
     skew <- rep(1, length(sigma))
   }
@@ -194,5 +194,56 @@ univariate_log_densities_cpp <- function(dep, cond_mean, sigma, dist_param, dist
     as.double(dist_param),
     dcode,
     as.double(skew)
+  )
+}
+
+hamilton_filter_gas_cpp <- function(log_lik, omega, A, B, init_prob = NULL) {
+  log_lik <- as_double_mat(log_lik)
+  k <- ncol(log_lik)
+  omega <- as.double(omega)
+  A <- as.double(A)
+  B <- as.double(B)
+  # Build unconditional transition matrix P0 for ergodic initialization
+  P0 <- matrix(0, nrow = k, ncol = k)
+  for (j in seq_len(k)) {
+    idx <- ((j - 1L) * (k - 1L) + 1L):(j * (k - 1L))
+    denom <- 1 - B[idx]
+    denom[abs(denom) < 1e-4] <- ifelse(denom[abs(denom) < 1e-4] >= 0, 1e-4, -1e-4)
+    f0 <- pmin(pmax(omega[idx] / denom, -15), 15)
+    logits <- c(f0, 0)
+    ex <- exp(logits - max(logits))
+    P0[, j] <- ex / sum(ex)
+  }
+  ip <- as.double(resolve_init_prob(init_prob, P0))
+  .Call(`_markovswitch_hamilton_filter_gas_c`, log_lik, omega, A, B, ip)
+}
+
+hamilton_filter_endog_cpp <- function(dep, cond_mean, sigma, c_thresh, rho, init_prob = NULL) {
+  cond_mean <- as_double_mat(cond_mean)
+  c_thresh <- as.double(c_thresh)
+  P0 <- matrix(c(
+    stats::pnorm(c_thresh[1L]), 1 - stats::pnorm(c_thresh[1L]),
+    stats::pnorm(c_thresh[2L]), 1 - stats::pnorm(c_thresh[2L])
+  ), nrow = 2L, ncol = 2L)
+  ip <- as.double(resolve_init_prob(init_prob, P0))
+  .Call(
+    `_markovswitch_hamilton_filter_endog_c`,
+    as.double(dep),
+    cond_mean,
+    as.double(sigma),
+    c_thresh,
+    as.double(rho),
+    ip
+  )
+}
+
+hamilton_filter_ddms_cpp <- function(log_lik, p_stay, exit_w, init_prob, compute_smooth = FALSE) {
+  .Call(
+    `_markovswitch_hamilton_filter_ddms_c`,
+    as_double_mat(log_lik),
+    as_double_mat(p_stay),
+    as_double_mat(exit_w),
+    as.double(init_prob),
+    as.logical(compute_smooth)
   )
 }

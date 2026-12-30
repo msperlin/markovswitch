@@ -104,9 +104,9 @@ MS_Model <- S7::new_class(
     tvtp_formula = S7::new_property(NULL | S7::class_formula, default = NULL)
   ),
   validator = function(self) {
-    valid_dists <- c("Normal", "t", "GED", "sNormal", "st", "sGED")
+    valid_dists <- c("Normal", "t", "GED", "sNormal", "st", "sGED", "ALD")
     if (length(self@distrib) != 1L || !(self@distrib %in% valid_dists)) {
-      return("`distrib` must be 'Normal', 't', 'GED', 'sNormal', 'st', or 'sGED'.")
+      return("`distrib` must be 'Normal', 't', 'GED', 'sNormal', 'st', 'sGED', or 'ALD'.")
     }
     NULL
   }
@@ -145,9 +145,9 @@ MS_Simul <- S7::new_class(
     if (length(self@k) != 1L || !is.finite(self@k) || self@k < 2 || self@k != floor(self@k)) {
       return("`k` must be a single integer >= 2.")
     }
-    valid_dists <- c("Normal", "t", "GED", "sNormal", "st", "sGED")
+    valid_dists <- c("Normal", "t", "GED", "sNormal", "st", "sGED", "ALD")
     if (length(self@distrib) != 1L || !(self@distrib %in% valid_dists)) {
-      return("`distrib` must be 'Normal', 't', 'GED', 'sNormal', 'st', or 'sGED'.")
+      return("`distrib` must be 'Normal', 't', 'GED', 'sNormal', 'st', 'sGED', or 'ALD'.")
     }
     if (!is.matrix(self@trueStates) || ncol(self@trueStates) != self@k) {
       return("`trueStates` must be a numeric matrix with `k` columns.")

@@ -24,6 +24,9 @@ ms_draw_univariate_innov <- function(n, dist, sigma_val, dparam_val = NULL, skew
       return(stats::rnorm(n, mean = 0, sd = sigma_val))
     } else if (base_dist == "t") {
       return(stats::rt(n, df = dparam_val) * sigma_val)
+    } else if (base_dist == "ALD") {
+      tau <- as.numeric(dparam_val)
+      return(sigma_val * (stats::rexp(n, rate = tau) - stats::rexp(n, rate = 1 - tau)))
     } else {
       u <- stats::rgamma(n, shape = dparam_val, rate = 0.5)
       sgn <- ifelse(stats::runif(n) < 0.5, -1, 1)
@@ -164,7 +167,7 @@ ms_simulate <- function(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic
     if (is.null(coeff$nS_param) && !is.null(coeff$indep_nS)) coeff$nS_param <- coeff$indep_nS
     return(ms_simulate_mv(nr = nr, coeff = coeff, k = k, dist = dist, init_prob = init_prob))
   }
-  valid_dists <- c("Normal", "t", "GED", "sNormal", "st", "sGED")
+  valid_dists <- c("Normal", "t", "GED", "sNormal", "st", "sGED", "ALD")
   if (!is.character(dist) || length(dist) != 1L || !(dist %in% valid_dists)) {
     cli::cli_abort("`dist` must be one of {.val {valid_dists}}.")
   }
@@ -208,6 +211,9 @@ ms_simulate <- function(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic
   if (bdist == "GED" && (is.null(coeff$K) || ncol(coeff$K) != k || any(coeff$K <= 0))) {
     cli::cli_abort("For `dist = '{dist}'`, `coeff$K` must be a 1 x {k} matrix of positive GED shape parameters.")
   }
+  if (bdist == "ALD" && (is.null(coeff$tau) || !is.numeric(coeff$tau) || length(coeff$tau) != 1L || coeff$tau <= 0 || coeff$tau >= 1)) {
+    cli::cli_abort("For `dist = 'ALD'`, `coeff$tau` must be a numeric scalar in (0, 1).")
+  }
   if (is_skew_dist(dist) && (is.null(coeff$skew) || ncol(coeff$skew) != k || any(coeff$skew <= 0))) {
     cli::cli_abort("For `dist = '{dist}'`, `coeff$skew` must be a 1 x {k} matrix of positive skewness parameters.")
   }
@@ -228,7 +234,7 @@ ms_simulate <- function(nr, coeff, k = 2L, dist = "Normal", init_prob = "ergodic
 
   rndError <- matrix(0, nrow = nr, ncol = k)
   for (i in seq_len(k)) {
-    dp_i <- if (bdist == "t") coeff$v[1L, i] else if (bdist == "GED") coeff$K[1L, i] else NULL
+    dp_i <- if (bdist == "t") coeff$v[1L, i] else if (bdist == "GED") coeff$K[1L, i] else if (bdist == "ALD") coeff$tau else NULL
     sk_i <- if (is_skew_dist(dist)) coeff$skew[1L, i] else 1
     rndError[, i] <- ms_draw_univariate_innov(nr, dist, coeff$sigma[1L, i], dp_i, sk_i)
   }

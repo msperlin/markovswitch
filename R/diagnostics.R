@@ -133,8 +133,9 @@ ms_order_regimes <- function(object, by = c("sigma", "indep_S", "duration"),
   object@stateDur <- object@stateDur[perm]
 
   has_tvtp <- isTRUE(object@sizeModel$has_tvtp)
-  n_z <- if (has_tvtp) as.integer(object@sizeModel$n_z) else 0L
-  T_trans <- build_trans_perm_matrix(perm, n_z = if (has_tvtp) n_z else 1L)
+  has_gas <- isTRUE(object@sizeModel$has_gas)
+  n_z <- if (has_tvtp && !has_gas) as.integer(object@sizeModel$n_z) else 0L
+  T_trans <- build_trans_perm_matrix(perm, n_z = if (has_tvtp && !has_gas && n_z > 0L) n_z else 1L)
 
   if (is_uni) {
     spec_old <- tryCatch(ms_reconstruct_spec_uni(object), error = function(e) NULL)
@@ -147,6 +148,21 @@ ms_order_regimes <- function(object, by = c("sigma", "indep_S", "duration"),
     Coeff$P <- Coeff$P[perm, perm, drop = FALSE]
     if (!is.null(Coeff$P_t)) {
       Coeff$P_t <- Coeff$P_t[perm, perm, , drop = FALSE]
+    }
+    if (isTRUE(object@sizeModel$is_ddms) && !is.null(Coeff$ddms)) {
+      r_names <- sprintf("R%d", seq_len(k))
+      Coeff$ddms$gamma0 <- stats::setNames(Coeff$ddms$gamma0[perm], r_names)
+      Coeff$ddms$gamma1 <- stats::setNames(Coeff$ddms$gamma1[perm], r_names)
+      Coeff$ddms$p_stay <- Coeff$ddms$p_stay[, perm, drop = FALSE]
+      colnames(Coeff$ddms$p_stay) <- r_names
+      Coeff$ddms$hazard <- 1 - Coeff$ddms$p_stay
+      Coeff$ddms$exit_w <- Coeff$ddms$exit_w[perm, perm, drop = FALSE]
+    }
+    if (isTRUE(object@sizeModel$is_endogenous) && !is.null(Coeff$c_thresh) && identical(perm, c(2L, 1L))) {
+      Coeff$c_thresh <- -Coeff$c_thresh[perm]
+      if (!is.null(Coeff$rho)) {
+        Coeff$rho <- if (length(Coeff$rho) == 2L) -Coeff$rho[perm] else -Coeff$rho
+      }
     }
     gamma_new <- NULL
     z_names <- NULL
@@ -263,7 +279,16 @@ ms_order_regimes <- function(object, by = c("sigma", "indep_S", "duration"),
     if (!is.null(Coeff_Std$K)) Coeff_Std$K <- Coeff_Std$K[, perm, drop = FALSE]
     if (!is.null(Coeff_Std$skew)) Coeff_Std$skew <- Coeff_Std$skew[, perm, drop = FALSE]
     if (!is.null(Coeff_Std$P)) Coeff_Std$P <- Coeff_Std$P[perm, perm, drop = FALSE]
-    if (has_tvtp && !is.null(Coeff_Std$tvtp)) {
+    if (isTRUE(object@sizeModel$is_ddms) && !is.null(Coeff_Std$ddms)) {
+      r_names <- sprintf("R%d", seq_len(k))
+      Coeff_Std$ddms$gamma0 <- stats::setNames(Coeff_Std$ddms$gamma0[perm], r_names)
+      Coeff_Std$ddms$gamma1 <- stats::setNames(Coeff_Std$ddms$gamma1[perm], r_names)
+    }
+    if (isTRUE(object@sizeModel$is_endogenous) && identical(perm, c(2L, 1L))) {
+      if (!is.null(Coeff_Std$c_thresh)) Coeff_Std$c_thresh <- Coeff_Std$c_thresh[perm]
+      if (!is.null(Coeff_Std$rho) && length(Coeff_Std$rho) == 2L) Coeff_Std$rho <- Coeff_Std$rho[perm]
+    }
+    if (has_tvtp && !has_gas && !is.null(Coeff_Std$tvtp)) {
       n_tvtp <- nrow(T_trans)
       if (vcov_permuted && nrow(vcov_new) >= n_tvtp) {
         tvtp_idx <- (nrow(vcov_new) - n_tvtp + 1L):nrow(vcov_new)

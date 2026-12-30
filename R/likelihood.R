@@ -23,6 +23,10 @@ regime_innovation_var <- function(Coeff, dist) {
       v <- as.numeric(Coeff$v)
       return(ifelse(v > 2, sig2 * v / (v - 2), sig2))
     }
+    if (bdist == "ALD") {
+      tau <- if (!is.null(Coeff$tau)) as.numeric(Coeff$tau[1L]) else 0.5
+      return(sig2 * (1 - 2 * tau + 2 * tau^2) / (tau^2 * (1 - tau)^2))
+    }
     K <- pmin(as.numeric(Coeff$K), 50)
     return(sig2 * exp(2 * K * log(2) + lgamma(3 * K) - lgamma(K)))
   }
@@ -560,6 +564,9 @@ compute_log_densities <- function(dep, indep_S, indep_nS, Coeff, k, dist) {
     as.numeric(Coeff$v)
   } else if (bdist == "GED") {
     as.numeric(Coeff$K)
+  } else if (bdist == "ALD") {
+    tau_val <- if (!is.null(Coeff$tau)) as.numeric(Coeff$tau[1L]) else 0.5
+    rep(tau_val, k)
   } else {
     rep(0, k)
   }
